@@ -472,30 +472,40 @@ test("plain transcript angle brackets stay literal words in counts and source-po
 	assert.match(renderSentences(measured), /<li id="4\.2\.t1" data-lesson="4"><q>The &#60;signal&#62; <mark>was<\/mark> <mark>shown<\/mark>\.<\/q>/);
 });
 
-test("sentences to review by page count long sentences, possible passives in prose and questions, and rare words without a tooltip where first used", () => {
+test("sentences to review by page count long sentences, possible passives in prose and questions, and rare words first shown on screen without a tooltip", () => {
 	const short = Array.from({ length: 10 }, (_, i) => `<p>Staff open form ${i} today.</p>`).join("");
-	const long = "<p>When the regional office receives the signed request from the applicant it checks every attached document against the published list and then sends the complete file to the review team for a decision within ten working days.</p>";
-	const build = (withCheck: boolean) => parseCourse(JSON.stringify({
+	const long = "<p>When the regional office receives the signed request from the applicant it checks every attached document against the published list and then the complete file is sent to the review team for a decision within ten working days.</p>";
+	const build = (withCheck: boolean, locale = "en") => parseCourse(JSON.stringify({
 		ok: true, schema: "praxity-inspect/0", studioVersion: "0.2.0",
-		course: { title: "Page review", locale: "en" },
+		course: { title: "Page review", locale },
 		lessons: [{
 			file: "lesson-1.prax", title: "Forms", sha256: "x",
 			pages: [
-				{ id: "p1", number: 1, title: "Opening forms", blocks: [{ id: "b1", type: "text", line: 1, data: { content: `${short}${long}<p>The form is given to a flibbertigibbet near the [spillway]{A channel that carries water}.</p>` } }] },
-				{ id: "p2", number: 2, title: "Check", blocks: withCheck ? [{ id: "b2", type: "assessment", line: 5, data: { question: "Which form was signed by the manager?", options: [{ text: "The blue one", correct: true }, { text: "The red one" }] } }] : [] },
+				{ id: "p1", number: 1, title: "Opening forms", blocks: [
+					{ id: "b0", type: "text", line: 1, data: { content: "<p>Hello.</p>", narration: "The quokka watched." } },
+					{ id: "b1", type: "text", line: 2, data: { content: `${short}${long}<p>The form is given to a flibbertigibbet near the [spillway]{A channel that carries water}.</p><p>A quokka sat there.</p>` } },
+				] },
+				{ id: "p2", number: 2, title: "Check", blocks: withCheck ? [{ id: "b2", type: "assessment", line: 5, data: { question: "Which form was signed by the manager?", options: [{ text: "The blue one", correct: true }, { text: "The red one" }], feedback: "Cards are kept by the office." } }] : [] },
+				{ id: "p3", number: 3, title: "Wrap-up", blocks: [] },
 			],
 		}],
 	}));
 	const measured = languageView(build(true));
-	const [opening, check] = measured.pages;
-	assert.deepEqual(measured.pages.map((page) => [page.lesson, page.page, page.title]), [[1, 1, "Opening forms"], [1, 2, "Check"]]);
-	assert.deepEqual(opening!.long.map((sentence) => sentence.words), [37]);
-	assert.deepEqual(opening!.passive.map((sentence) => sentence.text), ["The form is given to a flibbertigibbet near the spillway."]);
-	assert.deepEqual(opening!.rare, ["flibbertigibbet"]);
+	const [opening, check, wrap] = measured.pages!;
+	assert.deepEqual(measured.pages!.map((page) => [page.lesson, page.page, page.title]), [[1, 1, "Opening forms"], [1, 2, "Check"], [1, 3, "Wrap-up"]]);
+	assert.deepEqual(opening!.long.map((sentence) => sentence.words), [38]);
+	assert.deepEqual(opening!.passive.map((sentence) => sentence.words), [38, 10]);
+	assert.deepEqual(opening!.rare.map((item) => [item.word, item.sentence]), [["flibbertigibbet", "1.1.s13"], ["quokka", "1.1.s14"]]);
 	assert.deepEqual(check!.passive.map((sentence) => [sentence.id, sentence.channel]), [["1.2.q1", "question"]]);
 	assert.equal(check!.words, 13);
+	assert.deepEqual([wrap!.ref, wrap!.words], [null, 0]);
 	assert.deepEqual(measured.lessons, languageView(build(false)).lessons);
 	const rendered = renderSentences(measured);
-	assert.deepEqual(lessonRows(rendered, "Sentences to review by page", 1), [["1.1", "Opening forms", "97", "1", "1", "1", "0"], ["1.2", "Check", "13", "0", "1", "0", "1"]]);
+	const rows = [["1.1", "Opening forms", "103", "1", "2", "2", "0"], ["1.2", "Check", "13", "0", "1", "0", "1"], ["1.3", "Wrap-up", "0", "0", "0", "0", "0"]];
+	assert.deepEqual(lessonRows(rendered, "Sentences to review by page", 1), rows);
+	assert.equal(renderSentences(JSON.parse(JSON.stringify(measured))), rendered);
 	assert.match(rendered, /Most on one page, long sentences: 1\.1 Opening forms \(1\)/);
+	const french = languageView(build(true, "fr"));
+	assert.equal(french.pages, null);
+	assert.doesNotMatch(renderSentences(french), /data-view="page-review"/);
 });

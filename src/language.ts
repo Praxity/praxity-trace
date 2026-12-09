@@ -3,7 +3,7 @@ import { blockTexts, narrations, narrationText, STOP_WORDS, stripTags, TAG, tool
 import { gunzipSync } from "node:zlib";
 
 import type { Course } from "./inspect.ts";
-import { buildPlaces, esc, locateBlocks, pageKey, type Places, where } from "./places.ts";
+import { buildPlaces, esc, isCreditPage, locateBlocks, pageKey, type Places, where } from "./places.ts";
 import { legend, method, sectionHead, viewBlock } from "./modes.ts";
 import { renderTerms, type TermsView } from "./terms.ts";
 
@@ -97,7 +97,7 @@ export interface LanguageView {
 	flagged: Flagged;
 	acronyms: Acronym[];
 	vocabulary: Vocabulary | null;
-	pages: PageReview[];
+	pages: PageReview[] | null;
 	places: Places;
 }
 
@@ -105,11 +105,11 @@ export interface PageReview {
 	lesson: number;
 	page: number;
 	title: string;
-	ref: string;
+	ref: string | null;
 	words: number;
 	long: Sentence[];
 	passive: Sentence[];
-	rare: string[];
+	rare: Array<{ word: string; sentence: string; ref: string }>;
 }
 
 export interface Vocabulary {
@@ -321,7 +321,7 @@ function quantile(sorted: number[], q: number): number | null {
 export function languageView(course: Course): LanguageView {
 	const english = course.course.locale.toLowerCase().startsWith("en");
 	const all: Sentence[] = [];
-	const questions: Sentence[] = [];
+	const reading: Sentence[] = [];
 	const counters = new Map<string, number>();
 	const next = (key: string) => {
 		const value = (counters.get(key) ?? 0) + 1;
@@ -334,10 +334,14 @@ export function languageView(course: Course): LanguageView {
 		const lesson = item.lessonNumber;
 		const at = pageKey(lesson, item.page);
 		for (const text of SKIPPED_TYPES.has(item.block.type) ? [] : visibleStrings(item.block.data)) {
-			for (const sentence of sentences(text)) all.push(measure(`${at}.s${next(`${at}.s`)}`, lesson, item.page, item.ref, "screen", sentence, english));
+			for (const sentence of sentences(text)) {
+				const measured = measure(`${at}.s${next(`${at}.s`)}`, lesson, item.page, item.ref, "screen", sentence, english);
+				all.push(measured);
+				reading.push(measured);
+			}
 		}
-		for (const text of item.block.type === "assessment" ? visibleStrings(item.block.data) : []) {
-			for (const sentence of sentences(text)) questions.push(measure(`${at}.q${next(`${at}.q`)}`, lesson, item.page, item.ref, "question", sentence, english));
+		for (const text of item.block.type === "assessment" ? visibleStrings(withoutFeedback(item.block.data)) : []) {
+			for (const sentence of sentences(text)) reading.push(measure(`${at}.q${next(`${at}.q`)}`, lesson, item.page, item.ref, "question", sentence, english));
 		}
 		for (const script of narrations(item.block.data).map((item) => narrationText(item))) {
 			for (const sentence of sentences(script)) all.push(measure(`${at}.n${next(`${at}.n`)}`, lesson, item.page, item.ref, "narration", sentence, english));
@@ -400,7 +404,7 @@ export function languageView(course: Course): LanguageView {
 	};
 	const found = acronyms(course);
 	const vocabulary = english ? vocabularyOf(course, all, hasTranscripts) : null;
-	const pages = pageReviews(course, [...all, ...questions], lengthReference({ lessons }), vocabulary);
+	const pages = english ? pageReviews(course, reading, lengthReference({ lessons }), vocabulary) : null;
 	return {
 		locale: course.course.locale,
 		lessons,
@@ -410,7 +414,7 @@ export function languageView(course: Course): LanguageView {
 		vocabulary,
 		pages,
 		places: buildPlaces(course, [
-			...pages.flatMap((page) => [page.ref, ...page.long.map((sentence) => sentence.ref), ...page.passive.map((sentence) => sentence.ref)]),
+			...(pages ?? []).flatMap((page) => [...(page.ref ? [page.ref] : []), ...[...page.long, ...page.passive, ...page.rare].map((item) => item.ref)]),
 			...(vocabulary?.rare.map((word) => word.ref) ?? []),
 			...longest.map((sentence) => sentence.ref),
 			...Object.values(flagged).flatMap((list) => list.map((sentence) => sentence.ref)),
@@ -541,27 +545,41 @@ const LABEL = 260;
 const PLOT = 560;
 const lengthCap = (view: LanguageView) => Math.max(30, (Math.floor((lengthReference(view) ?? 0) / 5) + 1) * 5);
 
-function pageReviews(course: Course, sentences: Sentence[], reference: number | null, vocabulary: Vocabulary | null): PageReview[] {
-	const read = sentences.filter((sentence) => sentence.channel === "screen" || sentence.channel === "question");
-	const firstUse = new Map(read.map((sentence) => [sentence.id, sentence]));
+const FEEDBACK_KEYS = new Set(["feedback", "correct", "incorrect", "correctFeedback", "incorrectFeedback"]);
+
+function withoutFeedback(value: unknown): unknown {
+	if (Array.isArray(value)) return value.map(withoutFeedback);
+	if (typeof value !== "object" || value === null) return value;
+	return Object.fromEntries(Object.entries(value).filter(([key, child]) => !(FEEDBACK_KEYS.has(key) && typeof child !== "boolean")).map(([key, child]) => [key, withoutFeedback(child)]));
+}
+
+function pageReviews(course: Course, reading: Sentence[], reference: number | null, vocabulary: Vocabulary | null): PageReview[] {
+	const located = locateBlocks(course);
 	const pages = new Map<string, PageReview>();
-	for (const item of locateBlocks(course)) {
-		const key = pageKey(item.lessonNumber, item.page);
-		if (item.credit || pages.has(key)) continue;
-		const title = course.lessons[item.lessonNumber - 1]?.pages.find((page) => page.number === item.page)?.title ?? "";
-		pages.set(key, { lesson: item.lessonNumber, page: item.page, title, ref: item.ref, words: 0, long: [], passive: [], rare: [] });
-	}
-	for (const sentence of read) {
+	course.lessons.forEach((lesson, index) => {
+		for (const page of lesson.pages) {
+			if (isCreditPage(page.title)) continue;
+			const first = located.find((item) => item.lessonNumber === index + 1 && item.page === page.number);
+			pages.set(pageKey(index + 1, page.number), { lesson: index + 1, page: page.number, title: page.title, ref: first?.ref ?? null, words: 0, long: [], passive: [], rare: [] });
+		}
+	});
+	for (const sentence of reading) {
 		const page = pages.get(pageKey(sentence.lesson, sentence.page));
 		if (!page) continue;
 		page.words += sentence.words;
 		if (reference !== null && sentence.words > reference) page.long.push(sentence);
 		if (sentence.structure?.passive) page.passive.push(sentence);
 	}
-	for (const word of vocabulary?.rare ?? []) {
-		const first = firstUse.get(word.firstUse);
-		if (!first || word.glossed) continue;
-		pages.get(pageKey(first.lesson, first.page))?.rare.push(word.forms ? word.forms.join(", ") : word.word);
+	const unexplained = new Map((vocabulary?.rare ?? []).filter((word) => !word.glossed).flatMap((word) => (word.forms ?? [word.word]).map((form) => [form, word.forms ? word.forms.join(", ") : word.word] as const)));
+	const counted = new Set<string>();
+	for (const sentence of reading) {
+		if (sentence.channel !== "screen") continue;
+		for (const { word } of tokens(sentence.text)) {
+			const entry = unexplained.get(word);
+			if (!entry || counted.has(entry)) continue;
+			counted.add(entry);
+			pages.get(pageKey(sentence.lesson, sentence.page))?.rare.push({ word: entry, sentence: sentence.id, ref: sentence.ref });
+		}
 	}
 	return [...pages.values()];
 }
@@ -771,12 +789,16 @@ const REVIEW_KINDS = [
 
 const reviewCount = (page: PageReview, kind: (typeof REVIEW_KINDS)[number][0]) => page[kind].length;
 
-function pageReviewChart(view: LanguageView): string {
-	const pages = view.pages;
+const flaggedSentences = (page: PageReview) => [...new Map([...page.long, ...page.passive].map((sentence) => [sentence.id, sentence])).values()];
+
+const pointer = (view: LanguageView, ref: string | null) => (ref ? `<span data-ref="${esc(ref)}">${where(view.places, ref)}</span>` : "");
+
+function pageReviewChart(view: LanguageView, pages: PageReview[]): string {
 	const step = Math.max(6, Math.min(16, 640 / Math.max(1, pages.length)));
 	const left = 190, band = 44, top = 8;
 	const width = left + pages.length * step + 12;
-	const max = Math.max(1, ...pages.flatMap((page) => REVIEW_KINDS.map(([kind]) => reviewCount(page, kind))));
+	const most = Math.max(0, ...pages.flatMap((page) => REVIEW_KINDS.map(([kind]) => reviewCount(page, kind))));
+	const max = Math.max(1, most);
 	const height = top + REVIEW_KINDS.length * band + 24;
 	let marks = "";
 	REVIEW_KINDS.forEach(([kind, label], row) => {
@@ -786,7 +808,8 @@ function pageReviewChart(view: LanguageView): string {
 			const value = reviewCount(page, kind);
 			if (!value) return;
 			const h = ((band - 12) * value) / max;
-			marks += `<rect class="page-review-bar" data-page="${page.lesson}.${page.page}" x="${(left + index * step + 1).toFixed(1)}" y="${(base - h).toFixed(1)}" width="${(step - 2).toFixed(1)}" height="${h.toFixed(1)}"><title>${esc(`${page.lesson}.${page.page} ${page.title}: ${value} ${label.toLowerCase()}`)}</title></rect>`;
+			const ref = page[kind][0]?.ref ?? page.ref;
+			marks += `<rect class="page-review-bar" data-page="${page.lesson}.${page.page}"${ref ? ` data-ref="${esc(ref)}"` : ""} x="${(left + index * step + 1).toFixed(1)}" y="${(base - h).toFixed(1)}" width="${(step - 2).toFixed(1)}" height="${h.toFixed(1)}"><title>${esc(`${page.lesson}.${page.page} ${page.title}: ${value} ${label.toLowerCase()}`)}</title></rect>`;
 		});
 	});
 	let lastLesson = 0;
@@ -796,31 +819,32 @@ function pageReviewChart(view: LanguageView): string {
 		const x = left + index * step;
 		marks += `<line class="grid" x1="${x}" x2="${x}" y1="${top}" y2="${height - 16}"/><text class="page-label" x="${x + 2}" y="${height - 4}">L${page.lesson}</text>`;
 	});
-	return `<div class="scroll" tabindex="0" role="region" aria-label="Review counts by page"><svg width="${width}" height="${height}" role="img" aria-label="Counts of long sentences, possible passive patterns and rare words without a tooltip on each page, in course order. Most on one page: ${max}.">${marks}</svg></div>`;
+	return `<div class="scroll" tabindex="0" role="region" aria-label="Review counts by page"><svg width="${width}" height="${height}" role="img" aria-label="Counts of long sentences, possible passive patterns and rare words without a tooltip on each page, in course order. Most on one page: ${most}.">${marks}</svg></div>`;
 }
 
-function pageReviewTable(view: LanguageView): string {
-	const rows = view.pages
-		.map((page) => `<tr data-lesson="${page.lesson}"><th scope="row">${page.lesson}.${page.page}</th><td>${esc(page.title)}</td><td class="num">${page.words}</td>${REVIEW_KINDS.map(([kind]) => `<td class="num">${reviewCount(page, kind)}</td>`).join("")}<td class="num">${[...page.long, ...page.passive].filter((sentence, index, list) => sentence.channel === "question" && list.indexOf(sentence) === index).length}</td></tr>`)
+function pageReviewTable(pages: PageReview[]): string {
+	const rows = pages
+		.map((page) => `<tr data-lesson="${page.lesson}"><th scope="row">${page.lesson}.${page.page}</th><td>${esc(page.title)}</td><td class="num">${page.words}</td>${REVIEW_KINDS.map(([kind]) => `<td class="num">${reviewCount(page, kind)}</td>`).join("")}<td class="num">${flaggedSentences(page).filter((sentence) => sentence.channel === "question").length}</td></tr>`)
 		.join("");
 	return `<div class="table-wrap" tabindex="0" role="region" aria-label="Sentences to review by page"><table class="blocks"><caption class="sr">Sentences to review by page</caption><thead><tr><th scope="col">Page</th><th scope="col">Title</th><th scope="col" class="num">Words</th>${REVIEW_KINDS.map(([, label]) => `<th scope="col" class="num">${label}</th>`).join("")}<th scope="col" class="num">Flagged sentences in questions</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
-function pageReviewLists(view: LanguageView): string {
-	const items = view.pages
+function pageReviewLists(view: LanguageView, pages: PageReview[]): string {
+	const items = pages
 		.filter((page) => page.long.length || page.passive.length || page.rare.length)
 		.map((page) => {
-			const sentences = [...new Set([...page.long, ...page.passive])];
-			const notes = (sentence: Sentence) => [page.long.includes(sentence) ? `${sentence.words} words` : "", page.passive.includes(sentence) ? "possible passive" : "", CHANNEL_LABEL[sentence.channel].toLowerCase()].filter(Boolean).join(" · ");
-			return `<li data-lesson="${page.lesson}"><strong>${page.lesson}.${page.page} ${esc(page.title)}</strong> <span class="file">${where(view.places, page.ref)}</span>${sentences.length ? `<ol class="review">${sentences.map((sentence) => `<li data-lesson="${page.lesson}"><q>${markedSentence(sentence)}</q> <span class="file"><code>${esc(sentence.id)}</code> · ${notes(sentence)}</span></li>`).join("")}</ol>` : ""}${page.rare.length ? `<p class="file">Rare words first used here without a tooltip: ${page.rare.map(esc).join("; ")}</p>` : ""}</li>`;
+			const isLong = new Set(page.long.map((sentence) => sentence.id)), isPassive = new Set(page.passive.map((sentence) => sentence.id));
+			const notes = (sentence: Sentence) => [isLong.has(sentence.id) ? `${sentence.words} words` : "", isPassive.has(sentence.id) ? "possible passive" : "", CHANNEL_LABEL[sentence.channel].toLowerCase()].filter(Boolean).join(" · ");
+			const sentences = flaggedSentences(page);
+			return `<li data-lesson="${page.lesson}"><strong>${page.lesson}.${page.page} ${esc(page.title)}</strong>${sentences.length ? `<ol class="review">${sentences.map((sentence) => `<li data-lesson="${page.lesson}"><q>${markedSentence(sentence)}</q> <span class="file"><code>${esc(sentence.id)}</code> · ${notes(sentence)} · ${pointer(view, sentence.ref)}</span></li>`).join("")}</ol>` : ""}${page.rare.length ? `<p class="file">Rare words first used here without a tooltip: ${page.rare.map((item) => `${esc(item.word)} (<code>${esc(item.sentence)}</code> · ${pointer(view, item.ref)})`).join("; ")}</p>` : ""}</li>`;
 		})
 		.join("");
 	return items ? `<details class="review-group"><summary>Sentences and words by page</summary><ol class="review page-review">${items}</ol></details>` : "";
 }
 
-function pageReviewLead(view: LanguageView): string {
+function pageReviewLead(pages: PageReview[]): string {
 	const peaks = REVIEW_KINDS.flatMap(([kind, label]) => {
-		const top = [...view.pages].sort((a, b) => reviewCount(b, kind) - reviewCount(a, kind))[0];
+		const top = [...pages].sort((a, b) => reviewCount(b, kind) - reviewCount(a, kind))[0];
 		return top && reviewCount(top, kind) ? [`${label.toLowerCase()}: ${top.lesson}.${top.page} ${esc(top.title)} (${reviewCount(top, kind)})`] : [];
 	});
 	return peaks.length ? `<p class="rule">Most on one page, ${peaks.join("; ")}.</p>` : `<p class="rule">No page has long sentences, possible passive patterns or rare words without a tooltip.</p>`;
@@ -843,7 +867,7 @@ ${viewBlock({ id: "readability", level: 3, title: "Text profile by lesson", ques
 		: `<p class="rule">These measures use English word lists, so only sentence length and word counts are shown for this course's language.</p>`, table: profileTable(view) })}
 ${viewBlock({ id: "structure", level: 3, title: "Sentence structure", question: "Which sentence patterns occur in each lesson?", lead: `<p class="rule">${english ? "Open a pattern below a lesson's counts to read its sentences." : "Sentence examples need English; sentence counts are shown for this course."}</p>
 ${method(`<p class="rule">${english ? `${withTranscripts ? "An id such as 3.9.s2 means the second on-screen sentence on page 3.9; n means narration and t a transcript. Lists combine on-screen, narration and transcript sentences, so their counts sum all three channels." : "An id such as 3.9.s2 means the second on-screen sentence on page 3.9; n means narration. Lists combine on-screen and narration sentences, so their counts sum both channels."} Nominalisation examples have at least ${NOMINAL_HEAVY} matching words. The rules use English word patterns without a parser: they miss unlisted constructions and can count words used in other ways, such as \u201cis interested\u201d as a possible passive pattern. Clause cues are because, although, though, while, whereas, if, unless, since, when, whenever, where, which, who, whom and whose, when another word follows before punctuation, except \u201cbecause of\u201d and \u201csince\u201d before a number; \u201cthat\u201d is left out. A possible passive pattern is am, is, are, was, were, be, been or being followed within two words by a word ending in -ed or -en or one of: ${[...IRREGULAR_PARTICIPLE].join(", ")}. Front-loaded sentences start with a clause cue or one of after, before, during, in, on, at, by, with, without, for, from, under, over, between, among, through, across, beyond, despite, until, into, upon, and have eight or more words before the first comma.` : "Not measured for this language. These word-pattern rules are for English."}</p>`)}`, table: structureTable(view) })}
-${english ? viewBlock({ id: "page-review", level: 3, title: "Sentences to review by page", question: "Which pages hold the long sentences, passive patterns and unexplained rare words?", lead: `${pageReviewLead(view)}${method(`<p class="rule">Each page counts its on-screen sentences and the visible text of its questions, including answer options; question sentence ids use q, as in 3.9.q1. Question text stays out of every other language measure. Long means more than ${lengthReference(view) ?? "the reference"} words, the dashed reference in Sentence length. Possible passive patterns use the rule in Sentence structure. A rare word counts on the page where the course first uses it on screen, unless a glossary tooltip explains it. The three counts stay separate and are not added together.</p><p class="rule">These three were chosen because each added reading time in eye-tracking data: across 1,885 sentences of news text read by about 30 adults each (the OneStop eye-movements corpus, Scientific Data, 2025), sentences over 25 words, possible passive patterns and rare words each slowed reading per word, while clause cues, front-loaded openings and nominalisations did not. Readers there read news, not courses, and reading time measures effort, not learning.</p>`)}`, chart: pageReviewChart(view), table: pageReviewTable(view), after: pageReviewLists(view) }) : ""}
+${view.pages ? viewBlock({ id: "page-review", level: 3, title: "Sentences to review by page", question: "Which pages hold the long sentences, passive patterns and unexplained rare words?", lead: `${pageReviewLead(view.pages)}${method(`<p class="rule">Each page counts its on-screen sentences and the visible text of its questions, including answer options; question sentence ids use q, as in 3.9.q1. Only this view reads the question channel; narration attached to a question still counts as narration everywhere. Answer feedback is left out. Long means more than ${lengthReference(view) ?? "the reference"} words, the dashed reference in Sentence length. Possible passive patterns use the rule in Sentence structure. A rare word counts on the page where the course first uses it on screen, unless a glossary tooltip explains it. The three counts stay separate and are not added together.</p><p class="rule">These three were chosen because each added reading time in eye-tracking data: across 1,885 sentences of news text read by about 30 adults each (the OneStop eye-movements corpus, Scientific Data, 2025), sentences over 25 words, possible passive patterns and rare words each slowed reading per word, while clause cues, front-loaded openings and nominalisations did not. Readers there read news, not courses, and reading time measures effort, not learning.</p>`)}`, chart: pageReviewChart(view, view.pages), table: pageReviewTable(view.pages), after: pageReviewLists(view, view.pages) }) : ""}
 </section>`;
 }
 

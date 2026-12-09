@@ -30,7 +30,7 @@ export interface Comment {
 const positive = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0;
 
 export function isSentenceId(value: unknown): value is string {
-	return typeof value === "string" && /^(?:[1-9]\d*\.[1-9]\d*\.[snt]|L[1-9]\d*\.p[1-9]\d*\.s)[1-9]\d*$/.test(value);
+	return typeof value === "string" && /^(?:[1-9]\d*\.[1-9]\d*\.[sntq]|L[1-9]\d*\.p[1-9]\d*\.s)[1-9]\d*$/.test(value);
 }
 
 export function commentsFile(value: unknown): CommentsFile {
