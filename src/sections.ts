@@ -60,6 +60,7 @@ export const SECTIONS: Section[] = [
 			{ id: "sentence-length", present: always },
 			{ id: "readability", present: always },
 			{ id: "structure", present: always },
+			{ id: "page-review", present: (report) => report.language.locale.toLowerCase().startsWith("en") },
 		],
 		render: (report) => renderSentences(report.language),
 	},
