@@ -667,7 +667,7 @@ function profileTable(view: LanguageView): string {
 			}),
 		)
 		.join("");
-	const head = (label: string, help: string) => `<th scope="col" class="num two-line"><abbr class="defined" tabindex="0" title="${esc(help)}">${label}</abbr></th>`;
+	const head = (label: string, help: string) => `<th scope="col" class="num"><abbr class="defined" tabindex="0" title="${esc(help)}">${label}</abbr></th>`;
 	return `<div class="table-wrap" tabindex="0" role="region" aria-label="Text profile by lesson"><table class="blocks"><caption class="sr">Text profile by lesson</caption><thead><tr><th scope="col">Lesson</th><th scope="col">Channel</th><th scope="col" class="num">Words</th>${[
 		head("Median sentence<br>(words)", "Median words per sentence."),
 		head("Clause cues<br>per 100 sentences", "Subordinating words such as because, although, which and who, per 100 sentences."),
@@ -897,6 +897,7 @@ svg .reference{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3}
 .longest{max-width:48rem;padding-left:1.4rem}.longest li{margin-bottom:.6rem}
 .longest q{display:block;margin:.1rem 0}
 section[aria-labelledby=language] td:nth-child(2),section[aria-labelledby=language] th[scope=row]{white-space:nowrap}
+.sentence-structure thead th.num{max-width:none}
 .share{color:var(--ink-2)}
 .review-group>summary{font-weight:600}
 .review-lesson{margin:.75rem 0 .25rem;font-size:.9rem}.review{max-width:48rem;padding-left:1.4rem}.review li{margin-bottom:.5rem}

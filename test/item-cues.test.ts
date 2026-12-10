@@ -11,6 +11,8 @@ import { binomialTail, englishEvidence, maskItem, MaskSpaceError, CUES, itemCues
 import { renderItemCues } from "../src/item-cues-view.ts";
 import { itemCueGuides } from "../src/guides.ts";
 import { readHtmlCourse } from "../src/html.ts";
+import type { Report } from "../src/report.ts";
+import { reviewStatus } from "../src/sections.ts";
 
 const balanced = ["Red square", "Red circle", "Blue square", "Blue circle"];
 const planted = [
@@ -456,7 +458,7 @@ test("unavailable masked populations discard injected scores and never emit scor
 		for (const row of [view.course, ...view.banks]) assert.deepEqual(row.masked, HELD);
 		const html = renderItemCues(view);
 		assert.match(html, /cannot run until the course confirms its lessons are in English/);
-		assert.equal(html.split(HOLD_DETAIL).length - 1, 1, "The full hold detail appears once");
+		for (const panel of [html.slice(html.indexOf('class="mode-chart"'), html.indexOf('class="mode-table"')), html.slice(html.indexOf('class="mode-table"'))]) assert.equal(panel.split(HOLD_DETAIL).length - 1, 1, "The full hold detail appears once in each mode");
 		assert.doesNotMatch(html, /Stop and ask|compute masked tails by hand/);
 		assert.doesNotMatch(html, /Masked guessing-cue responses|masked solver picked/);
 	}
@@ -729,7 +731,7 @@ test("excluded choices are counted per bank and course, including wholly exclude
 	assert.equal(view.banks[2]!.masked.reason, "no-included-items");
 	assert.match(view.banks[2]!.masked.detail, /no-key-or-poll/);
 	assert.doesNotMatch(view.banks[2]!.masked.detail, /locale: en/);
-	assert.match(renderItemCues(view), /L2[^<]*clean<\/h3><p>1 item left out/);
+	assert.match(renderItemCues(view), /L2[^<]*clean<\/h3><\/summary><p>1 item left out/);
 	const course = parseCourse(JSON.stringify(raw)), answer = payload();
 	Object.assign(answer, probeMetadata(course), { courseHash: courseHash(course) });
 	const included = new Set(keyedChoices(course).items.map(item => item.ref));
@@ -879,10 +881,10 @@ test("writing checks, general qualifiers and structured solver causes have separ
 	const bullets = [...chartMode.matchAll(/<ul>([\s\S]*?)<\/ul>/g)].flatMap(list => [...list[1]!.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)].map(item => item[1]!));
 	assert.ok(bullets.length > 3); for (const bullet of bullets) assert.match(bullet, /^In \d+ items?, [a-z]/);
 	assert.match(chartMode, /<li[^>]*>In 2 items, two options may mean the same thing\. Check their meaning\./);
-	assert.match(html, /<h4>Option wording to review<\/h4>/); assert.match(html, /<h4>Option wording to review<\/h4><svg/); assert.match(html, /They find wording to reread, not a cue to the key\./); assert.match(html, /<ul><li[^>]*>/);
+	assert.match(html, /<h4>Option wording to review<\/h4>/); assert.match(chartMode, /<th scope="colgroup" colspan="2"[^>]*>Option wording to review<\/th>/); assert.match(html, /They find wording to reread, not a cue to the key\./); assert.match(html, /<ul><li[^>]*>/);
 	assert.match(html, /Chosen option/); assert.match(html, /Red square/);
 	assert.match(renderItemCues(itemCuesView(load())), /Probes not run/);
-	assert.match(renderItemCues(itemCuesView(load())), /a bank can pass them all and still give away its keys/);
+	assert.match(renderItemCues(itemCuesView(load())), /A bank can pass every scripted check and still give away its keys\./);
 });
 
 test("bundle CLI strips canaries from typed inspect inputs and refuses unsupported probe sources", async context => {
@@ -1732,4 +1734,85 @@ test("excluded items name the patterns to check by hand", () => {
 	const raw = fixture(); raw.lessons[1]!.pages[0]!.blocks[0]!.assessment.selectionMode = "multiple";
 	const html = renderItemCues(itemCuesView(parseCourse(JSON.stringify(raw))));
 	assert.match(html, /Trace didn(?:&#39;|')t check these items\. Check each one by hand for the patterns Trace looks for:<\/p><ul><li>the key is the longest option<\/li><li>the key repeats words from the question<\/li>/);
+});
+
+test("Chart mode shows one cue matrix and opens detail only for banks with something to review; Table mode keeps every bank closed", () => {
+	const html = renderItemCues(itemCuesView(load()));
+	const chart = html.slice(html.indexOf('class="mode-chart"'), html.indexOf('class="mode-table"')), table = html.slice(html.indexOf('class="mode-table"'));
+	assert.equal(chart.split("<caption>Items flagged by pattern: course, then each bank</caption>").length - 1, 1);
+	assert.doesNotMatch(table, /Items flagged by pattern/);
+	assert.match(chart, /<th scope="col" rowspan="2"[^>]*>Course or bank<\/th><th scope="col" rowspan="2" class="num"[^>]*>Items checked<\/th><th scope="colgroup" colspan="5"[^>]*>Cues to the key in single items<\/th><th scope="colgroup" colspan="2"[^>]*>Option wording to review<\/th>/);
+	assert.match(chart, /<th scope="col" class="num"[^>]*>A distractor may name its own flaw \(only, just, merely\)<\/th>/);
+	assert.match(chart, /<tr data-lessons="1 2"[^>]*><th scope="row"[^>]*>Course<\/th><td class="num"[^>]*>9<\/td><td class="num flagged" data-lessons="1"[^>]*>1<\/td>/);
+	assert.match(chart, /<th scope="row"[^>]*>L2 · clean<\/th><td class="num"[^>]*>1<\/td>(?:<td class="num zero"[^>]*>0<\/td>){7}<\/tr>/);
+	assert.deepEqual([...chart.matchAll(/<details class="bank-detail"[^>]*><summary><h3>([^<]*)<\/h3>/g)].map(match => match[1]), ["Course", "L1 · leaking"]);
+	assert.deepEqual([...table.matchAll(/<details class="bank-detail"[^>]*><summary><h3>([^<]*)<\/h3>/g)].map(match => match[1]), ["Course", "L1 · leaking", "L2 · clean"]);
+	assert.doesNotMatch(html, /<details class="bank-detail"[^>]* open/);
+	assert.match(table, /<caption>L2 · clean: cues to the key in single items<\/caption>/);
+	assert.ok(chart.indexOf("Items flagged by pattern") < chart.indexOf('<details class="bank-detail"'));
+});
+
+test("the probe table gives way to one sentence in Chart mode until a probe scores", () => {
+	const panels = (html: string): [string, string] => [html.slice(html.indexOf('class="mode-chart"'), html.indexOf('class="mode-table"')), html.slice(html.indexOf('class="mode-table"'))];
+	const [readyChart, readyTable] = panels(renderItemCues(itemCuesView(parseCourse(JSON.stringify(authored())))));
+	assert.match(readyChart, /<p><strong>Probes not run\.<\/strong> Ask your AI assistant to run the item-cue probes\.<\/p>/);
+	assert.doesNotMatch(readyChart, /Probe results|Ready, not run yet|Right answers expected from guessing/);
+	assert.match(readyTable, /<caption>Probe results: course, then each bank<\/caption>[\s\S]*Ready, not run yet[\s\S]*<strong>Probes not run\.<\/strong> Ask your AI assistant to run the item-cue probes\. This table then shows/);
+	const [blockedChart, blockedTable] = panels(renderItemCues(itemCuesView(load())));
+	assert.doesNotMatch(blockedChart, /Probe results|Probes not run/);
+	assert.match(blockedChart, /<\/details><p>The masked probe cannot run until the course confirms its lessons are in English\./);
+	assert.match(blockedTable, /<caption>Probe results: course, then each bank<\/caption>[\s\S]*<p>The masked probe cannot run until the course confirms its lessons are in English\./);
+	const [scoredChart, scoredTable] = panels(renderItemCues(itemCuesView(load(), parseItemCues(JSON.stringify(payload()), load()))));
+	for (const panel of [scoredChart, scoredTable]) assert.match(panel, /<caption>Probe results: course, then each bank<\/caption>/);
+	assert.ok(scoredChart.indexOf("Items flagged by pattern") < scoredChart.indexOf("Probe results"), "Solver results follow the measurements");
+	assert.match(scoredChart, /<details class="bank-detail"[^>]*><summary><h3>L2 · clean<\/h3>/, "A scored probe opens its bank's detail");
+	assert.ok(scoredTable.lastIndexOf('<details class="bank-detail"') < scoredTable.indexOf("Probe results"));
+});
+
+test("Item cues links its bank definition to the assessment groups when the report lists them", () => {
+	assert.match(renderItemCues(itemCuesView(load()), true), /A bank is an <a href="#assessment-groups">assessment group<\/a>, or the choice questions/);
+	assert.match(renderItemCues(itemCuesView(load())), /A bank is an assessment group, or the choice questions/);
+});
+
+const chartPanel = (html: string) => html.slice(html.indexOf('class="mode-chart"'), html.indexOf('class="mode-table"'));
+
+test("Chart mode opens a bank's detail for a shared-words flag, a consulting key or a key-length share outside 10–40%", () => {
+	const detailed = (raw: ReturnType<typeof fixture>) => [...chartPanel(renderItemCues(itemCuesView(parseCourse(JSON.stringify(raw))))).matchAll(/<details class="bank-detail"[^>]*><summary><h3>([^<]*)<\/h3>/g)].map(match => match[1]);
+	const twenty = fixture();
+	twenty.lessons[1]!.pages[0]!.blocks = Array.from({ length: 20 }, (_, i) => { const b = structuredClone(twenty.lessons[1]!.pages[0]!.blocks[0]!); b.ref = `rank-${i}`; b.texts.forEach((t, j) => { t.ref = `rank-${i}/text-${j}`; }); return b; });
+	for (const raw of [replaceOptions(fixture(), ["Red square", "Red circle", "Blue square", "Green dot"]), replaceOptions(fixture(), ["Consult the person", "June", "July", "August"]), twenty]) {
+		assert.deepEqual(detailed(raw), ["Course", "L1 · leaking", "L2 · clean"]);
+	}
+});
+
+test("a non-English course's cue matrix marks English-only patterns as not checked", () => {
+	const raw = fixture(); raw.course.locale = "fr-CA";
+	const matrix = chartPanel(renderItemCues(itemCuesView(parseCourse(JSON.stringify(raw)))));
+	const cells = [...matrix.slice(matrix.indexOf("<table"), matrix.indexOf("</table>")).matchAll(/<td[^>]*>Not checked: English-only rule<\/td>/g)];
+	assert.equal(cells.length, 3 * 4, "Three rows, four English-only patterns each");
+});
+
+test("Chart mode keeps the probe table when banks can't run for different reasons", () => {
+	const raw = authored(); raw.lessons[1]!.language = { value: "fr", source: "lesson" };
+	const view = itemCuesView(parseCourse(JSON.stringify(raw)));
+	assert.deepEqual([view.course, ...view.banks].map(row => [row.probeStatus, row.masked.applies]), [["Probes not run", false], ["Probes not run", true], ["Probes not run", false]]);
+	const chart = chartPanel(renderItemCues(view));
+	assert.match(chart, /<caption>Probe results: course, then each bank<\/caption>/);
+	assert.doesNotMatch(chart, /<p><strong>Probes not run\.<\/strong> Ask your AI assistant to run the item-cue probes\.<\/p>/);
+	assert.match(chart, /<\/table><\/div><p><strong>Probes not run\.<\/strong>[^<]*<\/p><p>The masked probe cannot run on the banks holding these items, which are in another language or contain its words: 2\.1\.1\./);
+});
+
+test("Reviews in this report place the item-cue probes by what the course and its input allow", async context => {
+	const MODEL = ["Alignment", "Learner tasks", "Concepts", "Terms", "Diagram opportunities", "Confusable concepts"];
+	const SEE = `See <a href="#item-cues">Item cues</a> for what to change.`;
+	const projection2 = { schema: "praxity-inspect/1", studioVersion: "synthetic", projectionVersion: 2 as const };
+	const status = (itemCues: Report["itemCues"], source: Report["source"] = projection2) => reviewStatus({ source, itemCues } as Report);
+	const noChoices = fixture(); noChoices.lessons.forEach(lesson => { lesson.pages[0]!.blocks = []; });
+	assert.deepEqual(status(itemCuesView(parseCourse(JSON.stringify(noChoices)))), { ran: [], notRun: MODEL, cantRun: [], doesNotApply: [{ review: "Item-cue probes", reason: "the course has no choice questions", next: "" }] });
+	assert.deepEqual(status(itemCuesView(load()), { schema: "praxity-inspect/1", studioVersion: "synthetic" }).cantRun, [{ review: "Item-cue probes", reason: "Trace was given no answer keys", next: "Update Studio, then ask your AI assistant to inspect the course again." }]);
+	const excluded = fixture();
+	for (const lesson of excluded.lessons) for (const block of lesson.pages[0]!.blocks) { block.assessment.correctness = "open"; block.assessment.options.forEach(option => { option.correct = false; }); }
+	assert.deepEqual(status(itemCuesView(parseCourse(JSON.stringify(excluded)))).cantRun, [{ review: "Item-cue probes", reason: "Trace couldn't check any choice question", next: SEE }]);
+	assert.deepEqual(status(itemCuesView(parseCourse(JSON.stringify(authored())))), { ran: [], notRun: [...MODEL, "Item-cue probes"], cantRun: [], doesNotApply: [] });
+	assert.deepEqual(status((await activated(context)).view), { ran: ["Item-cue probes"], notRun: MODEL, cantRun: [], doesNotApply: [] });
 });

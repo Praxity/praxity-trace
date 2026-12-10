@@ -145,9 +145,20 @@ export function outline(draw: () => string): { html: string; entries: OutlineEnt
 	}
 }
 
+function splitMethods(html: string): [string, string] {
+	const cuts = parseFragment(html, { sourceCodeLocationInfo: true }).childNodes
+		.filter((node): node is Tag => isElement(node) && node.tagName === "details" && (attribute(node, "class") ?? "").split(" ").includes("method"))
+		.map((node) => [node.sourceCodeLocation!.startOffset, node.sourceCodeLocation!.endOffset] as const);
+	let rest = "", from = 0;
+	for (const [start, end] of cuts) { rest += html.slice(from, start); from = end; }
+	return [rest + html.slice(from), cuts.map(([start, end]) => html.slice(start, end)).join("")];
+}
+
 export function viewBlock(options: ViewOptions): string {
 	const { id, level, title, headingId, question, controls = "", chart } = options;
-	const [lead, table, after] = [options.lead ?? "", options.table, options.after ?? ""].map(reflowTables);
+	const [leadText, methods] = splitMethods(options.lead ?? "");
+	const [lead, table, after, counted] = [leadText, options.table, options.after ?? "", methods].map(reflowTables);
+	const notes = `${counted}${guide(id, options.readings)}`;
 	drawn?.push({ title, level, anchor: headingId ?? `view-${id}`, view: id });
 	const heading = `<h${level}${headingId ? ` id="${esc(headingId)}"` : ""}>${esc(title)}</h${level}>`;
 	return `<div class="view" id="view-${esc(id)}" data-view="${esc(id)}">
@@ -155,9 +166,9 @@ export function viewBlock(options: ViewOptions): string {
 		{ value: "chart", label: "Chart", icon: "chart-bar", checked: true },
 		{ value: "table", label: "Table", icon: "table" },
 	], "seg-mode")}<div class="lesson-filter" data-filter-view="${esc(id)}"></div></div></div>
-${lead}${guide(id, options.readings)}${chart === undefined ? `<div class="mode-table only">${table}</div>` : `<p class="mode-narrow-note">This screen is too narrow for the chart, so the table is shown.</p>
+${lead}${chart === undefined ? `<div class="mode-table only">${table}</div>` : `<p class="mode-narrow-note">This screen is too narrow for the chart, so the table is shown.</p>
 <div class="mode-chart">${chart}</div>
-<div class="mode-table">${table}</div>`}${after}
+<div class="mode-table">${table}</div>`}${after}${notes ? `<div class="view-notes">${notes}</div>` : ""}
 </div>`;
 }
 

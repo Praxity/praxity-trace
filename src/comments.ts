@@ -239,6 +239,8 @@ export function commentsClient() {
   };
   const sectionOf = (element: Element) => element.closest('section[aria-labelledby]');
   const headingOf = (element: Element) => {
+    const own = element.closest('.view-notes')?.closest('.view')?.querySelector(':scope > .view-head :is(h2,h3)');
+    if (own) return text(own.textContent) || null;
     const section = sectionOf(element);
     const headings = [...(section || root).querySelectorAll('h2,h3')];
     return text(headings.filter(heading => heading === element || heading.contains(element) ||

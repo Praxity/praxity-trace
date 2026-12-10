@@ -32,6 +32,8 @@ The original comment reported that Chromium drops table semantics after block di
 
 Every table outside the chart is data a reader may need at 320 CSS px, the lead's included.
 
+The lead stays above the data. "How this is counted" and "What to look for" follow the data in one row, so a reader reaches the chart or table first. They follow the data at every width. Moving them above the table with CSS order on narrow screens would make the visual order differ from the DOM order, so keyboard focus and screen readers would reach them in a different place from where they appear (WCAG 2.2 SC 2.4.3 and 1.3.2). The report is not designed for phone reading.
+
 ### `src/modes.ts`: `modesClient`
 
 Sets every view's mode from the top bar and remembers it; builds the lesson filters. A filter hides table rows from other lessons and dims chart marks from other lessons, so a course-wide chart keeps its shape while the chosen lessons stand out. The lessons a row belongs to: a pair of pages can span two. Explicit attributes first, then a page pointer, then a leading "L3" or "3.9" in the row's first cell. One lesson or all: a chart drawn per lesson swaps in its expanded version; other charts dim marks from other lessons; tables hide their rows.
