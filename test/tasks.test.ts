@@ -65,9 +65,9 @@ test("tasks bundle and table expose the coding rule, every quote and page status
 	const view = tasksView(course, answer);
 	const html = renderTasks(view);
 	const table = html.match(/<table class="blocks tasks-table" role="table">[\s\S]*?<\/table>/)?.[0] ?? "";
-	assert.match(html, /Task types are linked to/);
-	assert.match(html, /One page counts once per task type/);
-	assert.match(html, /rows do not sum to 100%/);
+	assert.match(html, /pages? ha(?:s|ve) at least one task type/);
+	assert.match(html, /A page counts once per task type/);
+	assert.match(html, /rows do not add up to 100%/);
 	assert.doesNotMatch(html, /Generated page presence:/);
 	assert.match(html, /data-page="1\.5"[\s\S]*?task-unsupported/);
 	assert.match(table, /<caption class="sr">Learner task annotations and evidence<\/caption>/);

@@ -117,12 +117,12 @@ export function renderRecommendations(view: RecommendationsView, titles: Map<str
 	const items = view.items
 		.map((item) => {
 			const links = item.views.map((id) => `<a href="#view-${id}">${titles.get(id) ?? id}</a>`).join(", ");
-			const pages = item.refs.length ? ` · ${wheres(view.places, item.refs)}` : "";
+			const pages = item.refs.length ? `; pages ${wheres(view.places, item.refs)}` : "";
 			return `<li><strong>${esc(item.focus)}</strong><p>${esc(item.why)}</p><p class="file">See ${links}${pages}</p></li>`;
 		})
 		.join("");
 	return `<section aria-labelledby="recommendations">
-<div class="section-head"><h2 id="recommendations">Recommendations</h2><p class="rule">${generated(view.model, "Generated recommendations")} linked to the views and course pages below.</p></div>
+<div class="section-head"><h2 id="recommendations">Recommendations</h2><p class="rule">A model wrote these recommendations from the views below; they are ${generated(view.model, "interpretations")}. Each links to the views and pages it draws on.</p></div>
 <ol class="recommendation-list">${items}</ol>
 </section>`;
 }

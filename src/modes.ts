@@ -7,14 +7,13 @@ import type { Feedback } from "./text.ts";
 
 export function absence(partial: boolean | undefined, complete: string, subject: string, format: "html" | "svg" | "text" = "html"): string {
 	if (!partial) return format === "text" ? complete : esc(complete);
-	const text = `${subject} not found in the inspected content`;
-	if (format === "text") return `${text} (see coverage note)`;
-	if (format === "svg") return `${esc(text)} · <tspan>coverage note</tspan>`;
-	return `${esc(text)} · <a href="#coverage">coverage note</a>`;
+	const text = `${subject} not found in the text Trace could read`;
+	if (format === "html") return `${esc(text)} (see <a href="#coverage">coverage note</a>)`;
+	return `${format === "svg" ? esc(text) : text} (see coverage note)`;
 }
 
 export function renderFeedback(feedback: Feedback): string {
-	if (feedback.status === "not-supplied") return "Feedback not supplied by the input";
+	if (feedback.status === "not-supplied") return "Feedback not available to Trace";
 	return feedback.items.map(item => `<div>${item.text ? esc(item.text) : "Empty feedback"}<span class="file">${esc(item.source)}</span></div>`).join("");
 }
 
@@ -156,7 +155,7 @@ export function viewBlock(options: ViewOptions): string {
 		{ value: "chart", label: "Chart", icon: "chart-bar", checked: true },
 		{ value: "table", label: "Table", icon: "table" },
 	], "seg-mode")}<div class="lesson-filter" data-filter-view="${esc(id)}"></div></div></div>
-${lead}${guide(id, options.readings)}${chart === undefined ? `<div class="mode-table only">${table}</div>` : `<p class="mode-narrow-note">Charts need a wider screen; this is the table.</p>
+${lead}${guide(id, options.readings)}${chart === undefined ? `<div class="mode-table only">${table}</div>` : `<p class="mode-narrow-note">This screen is too narrow for the chart, so the table is shown.</p>
 <div class="mode-chart">${chart}</div>
 <div class="mode-table">${table}</div>`}${after}
 </div>`;

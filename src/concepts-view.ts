@@ -294,7 +294,7 @@ function prerequisiteColumns(view: ConceptsView): string {
 		}
 		return `<path class="dep-arc${late(link.direction) ? " late" : ""}" data-lessons="${lessons.join(" ")}" d="${curve}"><title>${esc(title)}</title></path>`;
 	}).join("");
-	const headings = columns.map((_, depth) => `<text x="${LEFT + depth * COLUMN}" y="18">${depth === 0 ? "No earlier prerequisite step" : `Builds on ${depth} ${depth === 1 ? "step" : "steps"}`}</text>`).join("");
+	const headings = columns.map((_, depth) => `<text x="${LEFT + depth * COLUMN}" y="18">${depth === 0 ? "No prerequisites" : `${depth} ${depth === 1 ? "step" : "steps"} of prerequisites`}</text>`).join("");
 	const nodes = columns.flatMap((column) => column.map((concept) => {
 		const { x, y, label, end } = positions.get(concept.id)!;
 		const at = place(concept.firstDefined);
@@ -303,7 +303,7 @@ function prerequisiteColumns(view: ConceptsView): string {
 	})).join("");
 	const width = LEFT + columns.length * COLUMN - (COLUMN - NODE) + 16;
 	const height = TOP + Math.max(...columns.map((column) => column.length)) * ROW;
-	return `${legend([["dep-key", "Builds on, in course order"], ["dep-key late", view.partial ? `Builds on a concept defined later, or with ${absence(true, "", "a definition")}` : "Builds on a concept defined later or never"]])}<div class="scroll" tabindex="0" role="region" aria-label="Prerequisite links"><svg width="${width}" height="${height}" role="img" aria-label="${drawn.size} drawn prerequisite links of ${view.dependencies.length} total between ${view.concepts.length} concepts, from prerequisite on the left to dependent on the right. Concepts in a cycle share a column and are labelled cycle; the table view lists each link.">${headings}${links}${nodes}</svg></div>`;
+	return `${legend([["dep-key", "Builds on, in course order"], ["dep-key late", view.partial ? `Builds on a concept defined later, or with ${absence(true, "", "a definition")}` : "Builds on a concept defined later or never"]])}<div class="scroll" tabindex="0" role="region" aria-label="Prerequisite links"><svg width="${width}" height="${height}" role="img" aria-label="${drawn.size} of ${view.dependencies.length} prerequisite links drawn between ${view.concepts.length} concepts, each prerequisite to the left of the concept that builds on it. Concepts in a cycle share a column. Table mode lists every link.">${headings}${links}${nodes}</svg></div>`;
 }
 
 function dependencyOrder(view: ConceptsView): string {
@@ -326,20 +326,20 @@ function dependencyOrder(view: ConceptsView): string {
 		.join("");
 	const total = view.dependencies.length;
 	const backward = view.dependencies.filter((link) => late(link.direction)).length;
-	return viewBlock({ id: "prerequisites", level: 3, title: "Prerequisite order", question: "Does each concept come after the ideas it builds on?", lead: `<p class="rule">${total - backward} of ${total} prerequisite links come in order${backward ? `; ${backward} ${backward === 1 ? "does" : "do"} not, shown in orange` : ""}.</p>${method(`<p>Definitions on the same page count as in order. Orange links point to a prerequisite defined later or not found. Each column is one step beyond the deepest prerequisite, based on the generated concept links. Concepts in a cycle share a column, ignoring steps within that cycle. Within columns, concepts are arranged to reduce crossing links, with course definition order breaking ties. The chart omits links implied by longer chains except orange links; the table retains every link. Hollow circles mean ${absence(view.partial, "never defined", "a definition was")}.</p>`)}`, chart: prerequisiteColumns(view) || undefined, table: `<div class="table-wrap" tabindex="0" role="region" aria-label="What each concept builds on"><table class="blocks dependencies"><caption class="sr">What each concept builds on</caption><thead><tr><th scope="col">Concept</th><th scope="col">Defined</th><th scope="col">Builds on</th></tr></thead><tbody>${rows}</tbody></table></div>` });
+	return viewBlock({ id: "prerequisites", level: 3, title: "Prerequisite order", question: "Does each concept come after the ideas it builds on?", lead: `<p class="rule">${total - backward} of ${total} prerequisite links come in order${backward ? `; ${backward} ${backward === 1 ? "does" : "do"} not, shown in orange` : ""}.</p>${method(`<ul class="rule"><li>A link is in order when the prerequisite is defined first. Definitions on the same page count as in order.</li><li>Orange links point to a prerequisite defined later or not defined.</li><li>Each column is one step beyond the concept's deepest prerequisite, following the model's concept links. Concepts in a cycle share a column, ignoring steps within the cycle.</li><li>Within a column, concepts are placed to reduce crossing links; ties follow the order of definition in the course.</li><li>The chart leaves out a link when a longer chain already implies it, unless the link is orange. Table mode keeps every link.</li><li>A hollow circle means ${absence(view.partial, "the concept is never defined", "a definition was")}.</li></ul>`)}`, chart: prerequisiteColumns(view) || undefined, table: `<div class="table-wrap" tabindex="0" role="region" aria-label="What each concept builds on"><table class="blocks dependencies"><caption class="sr">What each concept builds on</caption><thead><tr><th scope="col">Concept</th><th scope="col">Defined</th><th scope="col">Builds on</th></tr></thead><tbody>${rows}</tbody></table></div>` });
 }
 
 export function renderConcepts(view: ConceptsView, extra: () => string = () => "", distinctions: () => string = () => ""): string {
 	const before = view.concepts.filter((concept) => concept.usedBeforeDefined.length > 0).length;
 	const unchecked = view.concepts.filter((concept) => concept.firstDefined && concept.checks === 0).length;
 	return `<section aria-labelledby="concepts">
-${sectionHead("concepts", "Concepts", "Which ideas does the course introduce, in what order, and how often does it come back to them?", `<p class="rule">Concept identities and their page links are ${generated(view.model, "generated interpretations")}.</p>`)}
+${sectionHead("concepts", "Concepts", "Which ideas does the course introduce, in what order, and how often does it come back to them?", `<p class="rule">A model identified the concepts and the pages where each appears; these are ${generated(view.model, "interpretations")}.</p>`)}
 ${viewBlock({
 	id: "concepts",
 	level: 3,
 	title: "Concept appearances",
 	question: "Where is each concept defined, used, practised and checked?",
-	lead: `<p class="rule">${before} ${before === 1 ? "concept is" : "concepts are"} used on a page before ${before === 1 ? "its" : "their"} first definition, not counting previews; ${view.partial ? `For ${unchecked} defined ${unchecked === 1 ? "concept" : "concepts"}, ${absence(true, "", "a knowledge check was")}` : `${unchecked} defined ${unchecked === 1 ? "concept has" : "concepts have"} no knowledge check`}.</p>`,
+	lead: `<p class="rule">${before} ${before === 1 ? "concept is" : "concepts are"} used on a page before ${before === 1 ? "its" : "their"} first definition, not counting previews. ${view.partial ? `For ${unchecked} defined ${unchecked === 1 ? "concept" : "concepts"}, ${absence(true, "", "a knowledge check was")}` : `${unchecked} defined ${unchecked === 1 ? "concept has" : "concepts have"} no knowledge check`}.</p>`,
 	chart: `${legend([["c-preview", "Preview"], ["c-defined", "Defined"], ["c-minor", "Example, mention or recap"], ["c-activity", "Activity"], ["c-checked", "Knowledge check"]])}${lanes(view)}`,
 	table: conceptTable(view),
 })}

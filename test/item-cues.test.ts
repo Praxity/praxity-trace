@@ -9,6 +9,7 @@ import { parseFragment, type DefaultTreeAdapterTypes } from "parse5";
 import { parseCourse, courseHash } from "../src/inspect.ts";
 import { binomialTail, englishEvidence, maskItem, MaskSpaceError, CUES, itemCuesView, keyedChoices, parseItemCues as readItemCues, prepareItemCues, probeOrder, PROMPT_VERSION } from "../src/item-cues.ts";
 import { renderItemCues } from "../src/item-cues-view.ts";
+import { itemCueGuides } from "../src/guides.ts";
 import { readHtmlCourse } from "../src/html.ts";
 
 const balanced = ["Red square", "Red circle", "Blue square", "Blue circle"];
@@ -31,7 +32,7 @@ function fixture() {
 	return { ok: true, schema: "praxity-inspect/1", projectionVersion: 2, studioVersion: "synthetic", revision: "a".repeat(64), course: { title: "Synthetic cue banks", locale: "en" }, lessons: [lesson("leaking", [...planted]), lesson("clean", [{ options: balanced }])] };
 }
 const load = () => parseCourse(JSON.stringify(fixture()));
-const HOLD_DETAIL = "Masked scoring is on hold: included lessons lack confirmed authored English language provenance in this inspect input. Add locale: en to course.yaml or lang: en per lesson. Use a Studio build with inspect language provenance and re-run praxity inspect. Stop and ask; do not compute masked tails by hand.";
+const HOLD_DETAIL = "The masked probe cannot run until the course confirms its lessons are in English. Set the course language to English (locale: en in course.yaml) or the language of each lesson (lang: en in the lesson). Then ask your AI assistant to inspect the course again with a Studio version that reports lesson language, and to run the probes again.";
 const HELD = { applies: false as const, reason: "language-unconfirmed" as const, detail: HOLD_DETAIL };
 function probeMetadata(course: ReturnType<typeof load>) {
 	return { bundleId: "synthetic-bundle", seed: 0, optionOrder: Object.fromEntries(keyedChoices(course).items.map(item => [item.ref, probeOrder(item, 0)])),
@@ -119,7 +120,7 @@ test("authored groups own their banks; multi-key, open, missing and overlapping 
 	assert.match(result.excluded[1]!.reason, /Multiple/);
 	assert.match(result.excluded[2]!.reason, /open/);
 	blocks.push({ ...blocks[8], ref: "overlap" });
-	assert.equal(keyedChoices(parseCourse(JSON.stringify(raw))).excluded.filter(row => row.reason.includes("overlapping")).length, 2);
+	assert.equal(keyedChoices(parseCourse(JSON.stringify(raw))).excluded.filter(row => row.reason.includes("more than one assessment group")).length, 2);
 });
 
 test("probe scores keep each bank and solver cue; cover text remains unjudged", () => {
@@ -286,7 +287,7 @@ test("bounded masking preserves the review article acronym plural and pronoun ca
 
 test("masked residual combining marks fail closed at seeds zero and three", async context => {
 	const result = await maskedFixture(context, "Which is the correct symbol?", ["q\u0301", "x\u0301", "f\u0301", "j\u0301"]);
-	for (const seed of [0, 3]) assert.throws(() => maskItem(keyedChoices(result.course).items.find(item => item.ref === "2.1.1")!, seed), /combining mark after NFC/);
+	for (const seed of [0, 3]) assert.throws(() => maskItem(keyedChoices(result.course).items.find(item => item.ref === "2.1.1")!, seed), /has an accent stored as a separate character, which Trace can(?:&#39;|')t mask/);
 	assert.deepEqual(result.operator.masked, HELD);
 });
 
@@ -323,7 +324,7 @@ test("an included lesson lang overrides nominal English even with English stems"
 	assert.equal(course.lessons[1]!.lang, "fr");
 	const status = itemCuesView(course).course.masked;
 	assert.ok(status && !status.applies); assert.equal(status.reason, "language-unconfirmed");
-	assert.match(status.detail, /lesson lang is not English at 2\.1\.1/);
+	assert.match(status.detail, /lessons whose language is not English: 2\.1\.1/);
 });
 
 test("all current English projection-2 fixtures remain held", async context => {
@@ -369,7 +370,7 @@ test("masked exhausted replacement space fails closed", async context => {
 	const result = await maskedFixture(context, "Which?", ["BCDFGHJKLMNPQRSTVWXYZ", "B C D F G H J K L M N P Q R S T V W X Y Z", "X", "Y"]);
 	assert.equal(result.aligned, null);
 	assert.deepEqual(result.operator.masked, HELD);
-	assert.throws(() => maskItem(keyedChoices(result.course).items.find(item => item.ref === "2.1.1")!, 17), /no unused same-length form/);
+	assert.throws(() => maskItem(keyedChoices(result.course).items.find(item => item.ref === "2.1.1")!, 17), /no unused made-up word of the right length left/);
 });
 
 test("French and missing course.locale never produce a masked score", async context => {
@@ -388,7 +389,7 @@ test("French and missing course.locale never produce a masked score", async cont
 			assert.deepEqual(row.masked, HELD);
 			assert.equal("p" in row.masked!, false); assert.equal("pLow" in row.masked!, false);
 		}
-		assert.match(renderItemCues(view), /lack confirmed authored English language provenance/);
+		assert.match(renderItemCues(view), /cannot run until the course confirms its lessons are in English/);
 		assert.equal(itemCuesView(course).course.masked?.applies, false);
 	}
 });
@@ -430,6 +431,7 @@ for (const route of ["file", "stdin"]) test(`current-input hold survives ${route
 	assert.deepEqual(manifest.masked, HELD);
 	assert.deepEqual(JSON.parse(await readFile(join(out, "masked/items.json"), "utf8")), []);
 	assert.doesNotMatch(await readFile(join(out, "masked/prompt.md"), "utf8"), /Work as a fresh solver|"choice"|"answers"/);
+	assert.match(await readFile(join(out, "masked/prompt.md"), "utf8"), /No masked solver work is available\. Stop and ask; do not compute masked tails by hand\./);
 	const operator = JSON.parse(await readFile(join(`${out}-review`, "operator.json"), "utf8"));
 	const answer = { ...payload(), ...manifest, masked: { ...manifest.masked, bundleId: manifest.bundleId, probe: "masked", p: 0.00001, pLow: 1 } };
 	for (const probe of [answer.choicesOnly, answer.coverTheOptions]) probe.bundleId = manifest.bundleId;
@@ -453,9 +455,9 @@ test("unavailable masked populations discard injected scores and never emit scor
 		const view = itemCuesView(course, supplied);
 		for (const row of [view.course, ...view.banks]) assert.deepEqual(row.masked, HELD);
 		const html = renderItemCues(view);
-		assert.match(html, /lack confirmed authored English language provenance/);
+		assert.match(html, /cannot run until the course confirms its lessons are in English/);
 		assert.equal(html.split(HOLD_DETAIL).length - 1, 1, "The full hold detail appears once");
-		assert.match(html, /Stop and ask; do not compute masked tails by hand/);
+		assert.doesNotMatch(html, /Stop and ask|compute masked tails by hand/);
 		assert.doesNotMatch(html, /Masked guessing-cue responses|masked solver picked/);
 	}
 	const view = itemCuesView(course, parsed);
@@ -573,8 +575,8 @@ test("pooled course scores sum lesson results with exact upper and lower tails",
 	const html = renderItemCues(view);
 	assert.match(html.match(/<tbody[^>]*>([\s\S]*?)<\/tbody>/)![1]!, /^<tr[^>]*><th[^>]*>Course<\/th>/);
 	assert.ok(html.indexOf("Course</th>") < html.indexOf("L1 · leaking</th>"));
-	assert.match(html, /Too few items to compare with guessing/);
-	assert.doesNotMatch(html, /p = \d[^<]*e-/);
+	assert.match(html, /Too few items to show fewer right than guessing/);
+	assert.doesNotMatch(html, /\de-\d+%/);
 	for (const response of answer.choicesOnly.answers) {
 		const item = keyedChoices(course).items.find(item => item.ref === response.ref)!;
 		response.choice = probeOrder(item).indexOf((item.key + 1) % item.options.length) + 1;
@@ -587,7 +589,7 @@ test("pooled course scores sum lesson results with exact upper and lower tails",
 });
 
 test("summary tail headers keep meaningful sort names without YAML quoting", () => {
-	const tree = parseFragment(renderItemCues(itemCuesView(load())));
+	const tree = parseFragment(renderItemCues(itemCuesView(load(), parseItemCues(JSON.stringify(payload()), load()))));
 	const headers: string[] = [];
 	const text = (node: DefaultTreeAdapterTypes.Node): string => "value" in node ? node.value : "childNodes" in node ? node.childNodes.map(text).join("") : "";
 	const walk = (node: DefaultTreeAdapterTypes.Node) => {
@@ -595,8 +597,8 @@ test("summary tail headers keep meaningful sort names without YAML quoting", () 
 		if ("childNodes" in node) node.childNodes.forEach(walk);
 	};
 	walk(tree);
-	assert.ok(headers.includes("Chance of this many or more"));
-	assert.ok(headers.includes("Chance of this few or fewer"));
+	assert.ok(headers.includes("Choices-only chance of this many or more right by guessing"));
+	assert.ok(headers.includes("Choices-only chance of this few or fewer right by guessing"));
 	assert.ok(headers.every(header => !header.includes(": ")), "Sort names must not require quoted YAML scalars");
 });
 
@@ -633,7 +635,7 @@ test("cover answers need semantic judgement, never literal scoring or free-respo
 	assert.equal(cover.right, null); assert.equal(cover.pending, 9); assert.equal(cover.status, "not judged");
 	assert.ok(!Object.hasOwn(cover, "p"));
 	assert.ok(cover.items.every(item => item.judgement === null));
-	assert.match(renderItemCues(view), /Needs judgement · not judged/);
+	assert.match(renderItemCues(view), /Not judged yet/);
 	assert.match(renderItemCues(view), /0 degrees Celsius/);
 	assert.match(renderItemCues(view), /Zero degrees Celsius/);
 	answer.coverTheOptions.answers[8]!.coverJudgement = "matches";
@@ -687,9 +689,9 @@ test("French and unknown locales explicitly skip English rules while checking du
 
 test("inspect JSON preserves shuffled, fixed and older unknown choice order", () => {
 	for (const [setting, expected] of [
-		[{ shuffle: true }, { shuffle: true, fixed: 0, shuffled: 1, unknown: 0, positions: [0, 0, 0, 0] }],
-		[{ shuffle: false }, { shuffle: false, fixed: 1, shuffled: 0, unknown: 0, positions: [0, 0, 1, 0] }],
-		[{}, { shuffle: null, fixed: 0, shuffled: 0, unknown: 1, positions: [0, 0, 0, 0] }],
+		[{ shuffle: true }, { shuffle: true, fixed: 0, shuffled: 1, unknown: 0, positions: [0, 0, 0, 0], order: "1 shuffled for each learner" }],
+		[{ shuffle: false }, { shuffle: false, fixed: 1, shuffled: 0, unknown: 0, positions: [0, 0, 1, 0], order: "1 in a fixed order" }],
+		[{}, { shuffle: null, fixed: 0, shuffled: 0, unknown: 1, positions: [0, 0, 0, 0], order: "1 with shuffle not stated" }],
 	] as const) {
 		const raw = replaceOptions(fixture(), balanced, 2);
 		Object.assign(raw.lessons[1]!.pages[0]!.blocks[0]!.assessment, setting);
@@ -698,7 +700,7 @@ test("inspect JSON preserves shuffled, fixed and older unknown choice order", ()
 		assert.deepEqual([spread.fixedCount, spread.shuffledCount, spread.unknownCount], [expected.fixed, expected.shuffled, expected.unknown]);
 		assert.deepEqual(spread.keyPositions, expected.positions);
 		assert.equal(view.course.spreads[0]!.fixedCount, expected.fixed);
-		assert.match(renderItemCues(view), new RegExp(`${expected.fixed} known fixed order; ${expected.shuffled} shuffled at runtime; ${expected.unknown} shuffle unknown`));
+		assert.match(renderItemCues(view), new RegExp(`Option order: ${expected.order}\\.</p>`));
 	}
 });
 
@@ -804,7 +806,7 @@ test("masked-language counts cover each withheld bank without changing structura
 		assert.equal(Object.values(row.excludedByReason).reduce((sum, n) => sum + n, 0), row.excludedCount + row.maskedExcludedCount);
 	}
 	assert.equal(mixed.banks.reduce((sum, row) => sum + row.excludedByReason["masked-language"], 0), 7);
-	assert.match(renderItemCues(mixed), /7 items withheld from the masked probe/);
+	assert.match(renderItemCues(mixed), /7 items left out of the masked probe/);
 });
 
 test("legacy non-choice assessments do not count as excluded choice candidates", () => {
@@ -829,7 +831,7 @@ test("position spreads use known fixed order and longest counts include ties wit
 		assert.deepEqual(spread.rankExpected, [0.5, 0, 0.5, 0]);
 		assert.equal(spread.evenRankReference, 0.25);
 		assert.equal(spread.rankBand, null);
-		assert.match(renderItemCues(itemCuesView(course)), shuffle === undefined ? /Shuffle unknown/ : shuffle ? /Shuffled at runtime/ : /Position 3/);
+		assert.match(renderItemCues(itemCuesView(course)), shuffle === undefined ? /Shuffle not stated/ : shuffle ? /Shuffled for each learner/ : /Position 3/);
 	}
 	const twenty = fixture();
 	twenty.lessons[1]!.pages[0]!.blocks = Array.from({ length: 20 }, (_, i) => { const b = structuredClone(twenty.lessons[1]!.pages[0]!.blocks[0]!); b.ref = `rank-${i}`; b.texts.forEach((t, j) => { t.ref = `rank-${i}/text-${j}`; }); return b; });
@@ -872,11 +874,15 @@ test("writing checks, general qualifiers and structured solver causes have separ
 	for (const word of ["None", "Every", "Completely", "Absolutely", "Entirely"]) assert.equal(itemCuesView(parseCourse(JSON.stringify(replaceOptions(fixture(), ["Red", `${word} blue`, "Green", "Violet"])))).banks[1]!.cueCounts["distractor-absolutes"], 1);
 	for (const cue of Object.values(CUES)) assert.ok(cue.fix.length > 15);
 	const html = renderItemCues(view);
-	assert.match(html, /Spread key length ranks across the bank/); assert.doesNotMatch(html, /make the key shorter/i);
-	assert.match(html, /Item-writing checks, not evidence/); assert.match(html, /<ul><li[^>]*>/);
+	assert.doesNotMatch(html, /make the key shorter/i);
+	const chartMode = html.slice(html.indexOf('class="mode-chart"'), html.indexOf('class="mode-table"'));
+	const bullets = [...chartMode.matchAll(/<ul>([\s\S]*?)<\/ul>/g)].flatMap(list => [...list[1]!.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)].map(item => item[1]!));
+	assert.ok(bullets.length > 3); for (const bullet of bullets) assert.match(bullet, /^In \d+ items?, [a-z]/);
+	assert.match(chartMode, /<li[^>]*>In 2 items, two options may mean the same thing\. Check their meaning\./);
+	assert.match(html, /<h4>Option wording to review<\/h4>/); assert.match(html, /<h4>Option wording to review<\/h4><svg/); assert.match(html, /They find wording to reread, not a cue to the key\./); assert.match(html, /<ul><li[^>]*>/);
 	assert.match(html, /Chosen option/); assert.match(html, /Red square/);
 	assert.match(renderItemCues(itemCuesView(load())), /Probes not run/);
-	assert.match(renderItemCues(itemCuesView(load())), /A bank can pass them all and still give away its keys/);
+	assert.match(renderItemCues(itemCuesView(load())), /a bank can pass them all and still give away its keys/);
 });
 
 test("bundle CLI strips canaries from typed inspect inputs and refuses unsupported probe sources", async context => {
@@ -934,8 +940,8 @@ test("tiny probabilities below the exponent boundary render as escaped readable 
 	const view = itemCuesView(course, answer), html = renderItemCues(view);
 	assert.equal(view.course.choicesOnly!.p, 1 / 4 ** 32);
 	assert.match(view.course.choicesOnly!.p.toPrecision(4), /e-/);
-	assert.match(html, /p (?:&lt;|&#60;) 0\.001/);
-	assert.doesNotMatch(html, /p <|p = \d+(?:\.\d+)?e-/);
+	assert.match(html, /Chance of this many or more right by guessing: under 0\.1%/);
+	assert.doesNotMatch(html, /p <|\de-\d+%/);
 });
 
 test("questions on one page have distinct visible labels and source lines in every item table", () => {
@@ -951,7 +957,7 @@ test("questions on one page have distinct visible labels and source lines in eve
 	const walk = (node: DefaultTreeAdapterTypes.Node) => {
 		if ("tagName" in node && node.tagName === "table") {
 			const caption = node.childNodes.find(child => "tagName" in child && child.tagName === "caption");
-			if (caption && /item measurements|choices-only responses|stem answers and judgements/.test(text(caption))) {
+			if (caption && /item measurements|Choices-only probe, answers|question answers and judgements/.test(text(caption))) {
 				const rows = "childNodes" in node ? node.childNodes.flatMap(child => "tagName" in child && child.tagName === "tbody" ? child.childNodes : []) : [];
 				for (const row of rows) if ("childNodes" in row) {
 					const head = row.childNodes.find(child => "tagName" in child && child.tagName === "th");
@@ -977,9 +983,9 @@ test("alsoCorrect means another valid free answer, separately counted without cl
 	assert.equal(view.banks[1]!.coverTheOptions!.right, null);
 	const html = renderItemCues(view);
 	assert.match(html, /Another valid answer/);
-	assert.match(html, /Tighten the stem so only the key fits, or make the options settle which answer is best/);
+	assert.match(html, /Tighten the question so only the key fits, or make the options settle which answer is best/);
 	assert.doesNotMatch(html, /non-unique key|key not unique/);
-	assert.match(html, /1 stem answerable: 0 match the key, 1 gives another valid answer/);
+	assert.match(html, /1 question answerable: 0 match the key, 1 gives another valid answer/);
 });
 
 test("small-bank limits are evaluated separately for high and low tails", () => {
@@ -989,18 +995,19 @@ test("small-bank limits are evaluated separately for high and low tails", () => 
 	assert.equal(view.banks[1]!.choicesOnly!.tooFewItems, true);
 	assert.equal(view.banks[1]!.choicesOnly!.tooFewItemsLow, true);
 	const html = renderItemCues(view);
-	assert.match(html, /Chance of this few or fewer: Too few items to compare with guessing/);
-	assert.match(html, /Any unavailable bank also withholds pooled gate scores/);
+	assert.match(html, /Chance of this few or fewer right by guessing: Too few items to show fewer right than guessing/);
+	assert.match(html, /Chance of this many or more right by guessing: Too few items to show more right than guessing/);
+	assert.match(html, /If any bank can(?:&#39;|')t run, the course row has no masked score/);
 });
 
 test("absent bank patterns do not prescribe changes and spreads use separate tables", async () => {
 	const raw = fixture(); raw.lessons = [raw.lessons[1]!];
 	const row = raw.lessons[0]!.pages[0]!.blocks[0]!; row.assessment.options.forEach((option, i) => { option.correct = i === 2; });
 	const html = renderItemCues(itemCuesView(parseCourse(JSON.stringify(raw))));
-	assert.match(html, /No convergence pattern above guessing/);
-	assert.match(html, /No consultation pattern to inspect/);
-	assert.doesNotMatch(html, /Vary two elements|Write distractors that also consult/);
-	assert.match(html, /1 key longest/); assert.doesNotMatch(html, /\b1 items\b|\b1 keys\b|\?\./);
+	assert.match(html, /Too few items for this comparison to show a pattern/);
+	assert.doesNotMatch(html, /the key is the only option that asks or consults someone|The key alone shares the most words/);
+	assert.doesNotMatch(html, /Build the options from two parts|write distractors that also consult/);
+	assert.match(html, /the key is the longest option, or tied for longest, in 1;/); assert.doesNotMatch(html, /\b1 items\b|\b1 keys\b|\?\./);
 	assert.doesNotMatch(html, /Not a length rank/);
 	assert.match(html, /<caption>Course: 4-option items \(1\), key position<\/caption>/);
 	assert.match(html, /<caption>Course: 4-option items \(1\), key length rank<\/caption>/);
@@ -1026,9 +1033,9 @@ test("empty courses omit the view, and stems missing media or code carry a visib
 	page.blocks.push({ id: "code", type: "code", line: 10, data: { code: "example()" } });
 	const dir = await mkdtemp(join(tmpdir(), "trace-item-cues-media-")); context.after(() => rm(dir, { recursive: true, force: true }));
 	await prepareItemCues(course, join(dir, "bundle"), undefined, true);
-	assert.doesNotMatch(await readFile(join(dir, "bundle/cover-the-options/items.json"), "utf8"), /Stem depends on non-text content/);
+	assert.doesNotMatch(await readFile(join(dir, "bundle/cover-the-options/items.json"), "utf8"), /other content the solver couldn/);
 	const answer = { ...probeMetadata(course), choicesOnly: { bundleId: "synthetic-bundle", probe: "choices-only", model: "solver", answers: keyedChoices(course).items.map(item => ({ ref: item.ref, choice: 1, cue: "guessed" as const, note: "" })) }, coverTheOptions: { bundleId: "synthetic-bundle", probe: "cover-the-options", model: "stem", answers: keyedChoices(course).items.map(item => ({ ref: item.ref, answer: "can't tell" })) } };
-	assert.match(renderItemCues(itemCuesView(course, answer)), /Stem depends on non-text content/);
+	assert.match(renderItemCues(itemCuesView(course, answer)), /The page also has an image, media or other content the solver couldn't see/);
 });
 
 
@@ -1077,7 +1084,7 @@ test("blind bundles fail closed on unconsumed markup in either stems or options,
 	const excludedOnly = structuredClone(raw); excludedOnly.lessons[0]!.pages[0]!.blocks.pop();
 	const only = itemCuesView(parseCourse(JSON.stringify(excludedOnly)));
 	assert.equal(only.course.count, 0); assert.match(renderItemCues(only), /Excluded items \(8\)/);
-	assert.match(renderItemCues(only), /Trace left out all 8 items\. The reasons are below/);
+	assert.match(renderItemCues(only), /Trace couldn't check any of the course's 8 items\. The reasons are below/);
 	assert.deepEqual(only.course.masked, { applies: false, reason: "no-included-items", detail: "No included single-key choices in this scope. Review excluded items: ineligible-stem." });
 	assert.doesNotMatch(renderItemCues(only), /locale: en/);
 	assert.doesNotMatch(renderItemCues(only), /If keys are unavailable, export/);
@@ -1093,7 +1100,7 @@ test("cover answers sort by action needed and show solver names in visible text"
 	const walk = (node: DefaultTreeAdapterTypes.Node) => {
 		if ("tagName" in node && node.tagName === "table") {
 			const caption = node.childNodes.find(child => "tagName" in child && child.tagName === "caption");
-			if (caption && text(caption) === "Course: stem answers and judgements") {
+			if (caption && text(caption) === "Course: question answers and judgements") {
 				const body = node.childNodes.find(child => "tagName" in child && child.tagName === "tbody");
 				assert.ok(body && "childNodes" in body);
 				tables.push(body.childNodes.filter(child => "tagName" in child && child.tagName === "tr").map(row => text(row).match(/1\.1\.\d|2\.1\.\d/)![0]));
@@ -1103,9 +1110,9 @@ test("cover answers sort by action needed and show solver names in visible text"
 	}; walk(parseFragment(html));
 	assert.deepEqual(tables, [["1.1.5", "1.1.4", "1.1.3", "1.1.2", "1.1.1", "1.1.6", "1.1.7", "1.1.8", "2.1.1"]]);
 	const visible = text(parseFragment(html));
-	assert.match(visible, /Stem solver: synthetic-stem-solver\./);
-	assert.match(visible, /Choices-only solver: synthetic-solver\./);
-	assert.match(visible, /6 stems answerable/);
+	assert.match(visible, /Solver: synthetic-stem-solver\./);
+	assert.match(visible, /Solver: synthetic-solver\./);
+	assert.match(visible, /6 questions answerable/);
 	assert.doesNotMatch(visible, /stem solver responses\.|solver responses/);
 });
 
@@ -1257,8 +1264,8 @@ test("ordinary Studio inline formatting stays eligible without attributes that c
 test("report setup commands appear only on course rows and the skill reads the manifest version", async () => {
 	const html = renderItemCues(itemCuesView(load()));
 	assert.doesNotMatch(html, /0 items left out|with schema 1 inspect JSON, projection 2/);
-	assert.equal((html.match(/praxity-trace prepare item-cues course.json/g) ?? []).length, 2, "One course instruction per display mode, never repeated per bank");
-	assert.match(html, /praxity inspect.*course-folder.*--schema 1.*course.json/);
+	assert.equal((html.match(/Ask your AI assistant to run the item-cue probes\./g) ?? []).length, 1, "One course instruction under the results table, never repeated per bank or display mode");
+	assert.doesNotMatch(html, /praxity inspect|praxity-trace prepare/);
 	const skill = await readFile(resolve("skill/SKILL.md"), "utf8");
 	assert.match(skill, /Copy `view`, `promptVersion`, `courseHash` and `bundleId` from the bundle manifest/);
 	assert.match(skill, /Keep `seed` and `optionOrder` exclusively in the sibling `operator.json`/);
@@ -1309,11 +1316,11 @@ test("CLI defaults to masked only and optional diagnostics never change its resu
 			run("report", input, "--out", report, "--item-cues", answerPath);
 			const reported = JSON.parse(await readFile(join(report, "report.json"), "utf8")), view = reported.itemCues;
 			const html = await readFile(join(report, "report.html"), "utf8");
-			assert.match(html, /<caption>Course: Masked guessing-cue probe responses<\/caption>/);
+			assert.match(html, /<caption>Course: Masked probe, answers<\/caption>/);
 			assert.doesNotMatch(html, /<strong>Probes not run\.<\/strong>/);
 			for (const [ran, caption, guide] of [
-				[Boolean(view.course.choicesOnly), "Does the stem matter? Plain choices-only diagnostic responses", "Plain choices-only above guessing"],
-				[Boolean(view.course.coverTheOptions), "stem answers and judgements", "Cover-the-options answers need judgement"],
+				[Boolean(view.course.choicesOnly), "Choices-only probe, answers", "Choices-only probe above guessing"],
+				[Boolean(view.course.coverTheOptions), "question answers and judgements", "Questions answered differently from the key, or not at all"],
 			] as const) {
 				assert.equal(html.includes(`<caption>Course: ${caption}</caption>`), ran);
 				assert.equal(html.includes(`<dt>${guide}</dt>`), ran);
@@ -1338,8 +1345,8 @@ test("unavailable masked answers without diagnostics keep probes unscored", () =
 		for (const row of [view.course, ...view.banks]) assert.equal(row.probeStatus, plain || cover ? "Probes scored" : "Probes not run");
 		const html = renderItemCues(view);
 		assert.equal(html.includes("<strong>Probes not run.</strong>"), !plain && !cover);
-		assert.equal(html.includes("<caption>Course: Does the stem matter? Plain choices-only diagnostic responses</caption>"), Boolean(plain));
-		assert.equal(html.includes("<caption>Course: stem answers and judgements</caption>"), Boolean(cover));
+		assert.equal(html.includes("<caption>Course: Choices-only probe, answers</caption>"), Boolean(plain));
+		assert.equal(html.includes("<caption>Course: question answers and judgements</caption>"), Boolean(cover));
 	}
 });
 
@@ -1368,9 +1375,9 @@ test("authored English lesson provenance activates preparation parsing and repor
 		assert.equal(JSON.parse(await readFile(join(prepared, "masked/items.json"), "utf8")).length, 9);
 		run(["report", route === "file" ? input : "-", "--out", out, "--item-cues", answer]);
 		assert.equal(JSON.parse(await readFile(join(out, "report.json"), "utf8")).itemCues.course.masked.total, 9);
-		assert.match(await readFile(join(out, "report.html"), "utf8"), /Masked guessing-cue probe: 9 of 9 right/);
+		assert.match(await readFile(join(out, "report.html"), "utf8"), /Masked probe: 9 of 9 right/);
 	}
-	assert.match(renderItemCues(result.view), /Masked stem and response/);
+	assert.match(renderItemCues(result.view), /Masked question and chosen option/);
 	const missing = structuredClone(result.answer); missing.masked.answers.pop();
 	assert.throws(() => readItemCues(JSON.stringify(missing), result.course, JSON.stringify(result.operator)), /every eligible item/);
 	const crossed = structuredClone(result.answer); crossed.masked.probe = "choices-only";
@@ -1440,10 +1447,10 @@ test("deny-only text conflicts screen every stem with options despite an erroneo
 		const result = await activated(context, raw);
 		assert.equal(result.rows.length, 8, stem); noMaskedScore(result.view.course.masked); noMaskedScore(result.view.banks[1]!.masked);
 		assert.ok(!result.view.banks[1]!.masked.applies); assert.equal(result.view.banks[1]!.masked.reason, "language");
-		assert.match(result.view.banks[1]!.masked.detail, /2\.1\.1.*text conflict/);
+		assert.match(result.view.banks[1]!.masked.detail, /2\.1\.1 \(words from another language/);
 		assert.equal(result.view.course.count, 9); assert.equal(result.view.banks[1]!.count, 1);
 		assert.ok(result.view.banks[0]!.masked.applies);
-		assert.match(renderItemCues(result.view), /Unavailable: language/);
+		assert.match(renderItemCues(result.view), /Can't run: other language found/);
 	}
 	const raw = authored(); raw.lessons = [raw.lessons[0]!];
 	const template = structuredClone(raw.lessons[0]!.pages[0]!.blocks[0]!);
@@ -1618,7 +1625,7 @@ test("undeclared course language and malformed provenance stay unconfirmed with 
 		for (const row of [result.view.course, ...result.view.banks]) {
 			noMaskedScore(row.masked); assert.ok(!row.masked.applies); assert.equal(row.masked.reason, "language-unconfirmed");
 			assert.match(row.masked.detail, /locale: en.*course\.yaml/); assert.match(row.masked.detail, /lang: en.*lesson/);
-			assert.match(row.masked.detail, /Studio build.*inspect language provenance/); assert.doesNotMatch(row.masked.detail, /conflict/i);
+			assert.match(row.masked.detail, /Studio version that reports lesson language/); assert.doesNotMatch(row.masked.detail, /conflict/i);
 		}
 	}
 });
@@ -1653,7 +1660,76 @@ test("activated masked probes omit and reject subject-knowledge cue codes", asyn
 		if ("tagName" in node && node.tagName === "table") { const caption = node.childNodes.find(child => "tagName" in child && child.tagName === "caption"); if (caption) tables.push({ caption: text(caption), text: text(node) }); }
 		if ("childNodes" in node) node.childNodes.forEach(walk);
 	}; walk(parseFragment(renderItemCues(result.view)));
-	const maskedTables = tables.filter(row => row.caption.includes("Masked guessing-cue probe"));
+	const maskedTables = tables.filter(row => row.caption.includes("Masked probe"));
 	assert.ok(maskedTables.length > 0);
 	for (const table of maskedTables) assert.doesNotMatch(table.text, /Only option true on its own|Textbook wording/);
+});
+
+function repeated(options: readonly string[], count: number, shuffle?: boolean) {
+	const raw = replaceOptions(fixture(), [...options]);
+	raw.lessons = [raw.lessons[1]!];
+	raw.lessons[0]!.pages[0]!.blocks = Array.from({ length: count }, (_, i) => { const b = structuredClone(raw.lessons[0]!.pages[0]!.blocks[0]!); b.ref = `copy-${i}`; b.texts.forEach((t, j) => { t.ref = `copy-${i}/text-${j}`; }); return b; });
+	const course = parseCourse(JSON.stringify(raw));
+	if (shuffle !== undefined) for (const block of course.lessons[0]!.pages[0]!.blocks) block.assessment!.shuffle = shuffle;
+	return course;
+}
+const bankParagraphs = (html: string) => [...html.matchAll(/<h4>Key wording across the (?:course|bank)<\/h4><p>([\s\S]*?)<\/p>/g)].map(match => match[1]!);
+
+test("shared-word advice needs a result above guessing, and no pattern is not called proof of absence", () => {
+	const flagged = itemCuesView(load());
+	assert.ok(flagged.banks[0]!.items.some(item => item.flags.some(flag => flag.cue === "convergence")));
+	assert.ok(flagged.banks[0]!.convergence!.p >= 0.05);
+	const html = renderItemCues(flagged);
+	for (const paragraph of bankParagraphs(html)) assert.doesNotMatch(paragraph, /Build the options from two parts/);
+	assert.match(html, /<li[^>]*>The key alone shares the most words with the other options\. Option 1\. Build the options from two parts/);
+	assert.match(html.slice(html.indexOf('class="mode-chart"')), /<li[^>]*>In 1 item, the key alone shares the most words with the other options\. Build the options from two parts/);
+	const leaking = renderItemCues(itemCuesView(repeated(planted[0].options, 20)));
+	for (const paragraph of bankParagraphs(leaking)) assert.match(paragraph, /That is more than guessing explains\. Build the options from two parts/);
+	assert.doesNotMatch(leaking.slice(leaking.indexOf('class="mode-chart"')), /<li[^>]*>In \d+ items?, the key alone shares the most words with the other options\. Build/);
+	const balancedBank = renderItemCues(itemCuesView(repeated(balanced, 20)));
+	assert.match(balancedBank, /This comparison found no pattern across the course\./);
+	assert.match(balancedBank, /This comparison found no pattern across the bank\./);
+	assert.doesNotMatch(balancedBank, /Build the options from two parts|Keys share no more words/);
+	assert.equal(html.split("each tied option gets an equal part of one right answer").length - 1, 2, "Split credit is explained on the course row in each display mode");
+});
+
+test("key length and position advice appears only when the counts give a reason", () => {
+	const quiet = renderItemCues(itemCuesView(load()));
+	assert.doesNotMatch(quiet, /Turn on shuffle|Spread key length ranks across the bank/);
+	const ranked = renderItemCues(itemCuesView(repeated(balanced, 20, true)));
+	assert.match(ranked, /Spread key length ranks across the bank\. Moving every key to one rank creates a new cue\./);
+	assert.doesNotMatch(ranked, /Turn on shuffle|make the key shorter/i);
+	assert.match(renderItemCues(itemCuesView(repeated(balanced, 20, false))), /Turn on shuffle\. If order must be fixed, spread keys across positions\./);
+});
+
+test("the results table says once that probes have not run and separates ready from blocked banks", () => {
+	const blocked = itemCuesView(load()), html = renderItemCues(blocked);
+	const overview = html.slice(html.indexOf("<caption>Probe results"), html.indexOf('<details class="method">'));
+	assert.doesNotMatch(overview, /Not run|Choices-only|Cover-the-options/);
+	assert.match(overview, /Can(?:&#39;|')t run: English not confirmed/);
+	assert.match(overview, /<strong>Probes not run\.<\/strong> Ask your AI assistant to run the item-cue probes\. This table then shows how many keys the solvers found and how that compares with guessing\./);
+	assert.ok(itemCueGuides(blocked).some(reading => reading.see === "The masked probe can't run on a bank"));
+	const ready = itemCuesView(parseCourse(JSON.stringify(authored())));
+	assert.ok(ready.course.masked.applies);
+	assert.match(renderItemCues(ready), /<td[^>]*>Ready, not run yet<\/td>/);
+	assert.ok(!itemCueGuides(ready).some(reading => reading.see === "The masked probe can't run on a bank"));
+});
+
+test("change advice appears only in rows with flagged items and once per pattern in an item", () => {
+	const html = renderItemCues(itemCuesView(load()));
+	const clean = html.slice(html.indexOf("<caption>L2 · clean: cues to the key in single items</caption>"));
+	const cleanTable = clean.slice(0, clean.indexOf("</table>"));
+	assert.match(cleanTable, /None needed/);
+	assert.doesNotMatch(cleanTable, new RegExp(CUES.duplicate.fix));
+	const leads = renderItemCues(itemCuesView(parseCourse(JSON.stringify(replaceOptions(fixture(), ["Check the current report, today", "Check the current report, tomorrow", "Green", "Violet"])))));
+	const items = leads.slice(leads.indexOf("<caption>L2 · clean: item measurements</caption>"));
+	const cell = items.slice(0, items.indexOf("</table>"));
+	assert.match(cell, /First four words: check the current report\); Options 1 and 2 \(Label before comma: check the current report\)/);
+	assert.equal(cell.split("Consider moving shared words into the question").length - 1, 1);
+});
+
+test("excluded items name the patterns to check by hand", () => {
+	const raw = fixture(); raw.lessons[1]!.pages[0]!.blocks[0]!.assessment.selectionMode = "multiple";
+	const html = renderItemCues(itemCuesView(parseCourse(JSON.stringify(raw))));
+	assert.match(html, /Trace didn(?:&#39;|')t check these items\. Check each one by hand for the patterns Trace looks for:<\/p><ul><li>the key is the longest option<\/li><li>the key repeats words from the question<\/li>/);
 });

@@ -140,7 +140,7 @@ test("pace has one course-wide cumulative chart and running totals in its table"
 	const wholeCourse = cumulative.split('data-lesson="all">')[1]?.split('<div class="lesson-variant"')[0] ?? "";
 	assert.equal((wholeCourse.match(/<svg /g) ?? []).length, 1);
 	assert.match(cumulative, /class="lesson-variant" data-lesson="2" hidden/);
-	assert.match(cumulative, /class="axis-label"[^>]*>minutes<\/text>/);
+	assert.match(cumulative, /class="axis-label"[^>]*>minutes so far<\/text>/);
 	assert.match(cumulative, /L2<\/text>/);
 	const narrated = renderHtml({ ...report, anatomy: report.anatomy.map((lesson, lessonIndex) => ({ ...lesson, pace: lesson.pace.map((page, pageIndex) => ({
 		...page,
@@ -150,30 +150,30 @@ test("pace has one course-wide cumulative chart and running totals in its table"
 	const narratedCumulative = narrated.split('data-mode="cumulative"')[1]?.split('<div class="mode-table">')[0] ?? "";
 	assert.match(narratedCumulative, /class="cumulative-narration estimated"/);
 	assert.match(narratedCumulative, /class="cumulative-narration"/);
-	assert.match(cumulative, /Narration \(dashed where estimated from a script\)/);
+	assert.match(cumulative, /Narration, dashed where estimated from a script/);
 	assert.doesNotMatch(cumulative, /Narration audio/);
 	const perPage = html.split('data-mode="page"')[1]?.split('data-mode="cumulative"')[0] ?? "";
 	assert.match(perPage, /<text class="page-label"[^>]*>L2<\/text>/);
 	assert.match(html, /data-view="pace"/);
 	assert.match(html, /data-view="anatomy"/);
-	assert.match(html, /Cumulative<br>reading s/);
-	assert.match(html, /Cumulative<br>narration s/);
-	assert.match(html, new RegExp(`<td class="num" role="cell" data-label="Cumulative reading s">${totalReading}</td><td class="num" role="cell" data-label="Cumulative narration s">${totalNarration}</td></tr>`));
+	const paceHead = html.split('aria-label="Reading and narration time by page"')[1]?.split("</thead>")[0] ?? "";
+	assert.deepEqual([...paceHead.matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)].map((match) => match[1]!.replace(/<[^>]*>/g, "")), ["Page", "Where", "Words", "Reading (s)", "Narration total (s)", "Part of narration estimated from script (s)", "Reading so far (s)", "Narration so far (s)"]);
+	assert.match(html, new RegExp(`<td class="num" role="cell" data-label="Reading so far \\(s\\)">${totalReading}</td><td class="num" role="cell" data-label="Narration so far \\(s\\)">${totalNarration}</td></tr>`));
 	const nextLesson = shape.lessons[1];
 	assert.ok(nextLesson?.pace[0]);
-	const paceTable = html.split('aria-label="Pace times by page"')[1] ?? "";
+	const paceTable = html.split('aria-label="Reading and narration time by page"')[1] ?? "";
 	const nextRow = paceTable.split(`data-page="2.${nextLesson.pace[0].number}"`)[1]?.split("</tr>")[0] ?? "";
 	const courseReading = Math.round(shape.lessons[0]!.pace.reduce((sum, page) => sum + page.readingSeconds, nextLesson.pace[0].readingSeconds));
 	const courseNarration = Math.round(shape.lessons[0]!.pace.reduce((sum, page) => sum + page.narrationSeconds, nextLesson.pace[0].narrationSeconds));
-	assert.match(nextRow, new RegExp(`<td class="num" role="cell" data-label="Cumulative reading s">${courseReading}</td><td class="num" role="cell" data-label="Cumulative narration s">${courseNarration}</td>`));
+	assert.match(nextRow, new RegExp(`<td class="num" role="cell" data-label="Reading so far \\(s\\)">${courseReading}</td><td class="num" role="cell" data-label="Narration so far \\(s\\)">${courseNarration}</td>`));
 });
 
 test("anatomy summary stays in both modes and explore blocks are not activities", () => {
 	const anatomyStart = html.indexOf('<div class="view" id="view-anatomy"');
-	const summary = html.indexOf('aria-label="Blocks, words and time by lesson"', anatomyStart);
+	const summary = html.indexOf('aria-label="Lesson totals, with blocks by what learners do"', anatomyStart);
 	const chartAt = html.indexOf('<div class="mode-chart">', anatomyStart);
 	assert.ok(summary > anatomyStart && summary < chartAt);
-	assert.match(html.slice(anatomyStart, chartAt), /Blocks, words and time by lesson/);
+	assert.match(html.slice(anatomyStart, chartAt), /Lesson totals/);
 	assert.match(html.slice(anatomyStart, chartAt), /<th scope="col" class="num" role="columnheader"><abbr class="defined" tabindex="0" title="Content the learner opens[^"]*">Explore<\/abbr><\/th>/);
 	assert.match(html.slice(chartAt), /<text class="lane"[^>]*>Explore<title>/);
 	const sample = parseCourse(JSON.stringify({
@@ -308,6 +308,48 @@ test("emphasis colours do not share the segmented-control class", () => {
 	const bars = renderEmphasis(emphasisView(synthetic)).match(/<table class="emphasis-bars"[\s\S]*?<\/table>/)?.[0] ?? "";
 	assert.match(bars, /class="emphasis-segment k-/);
 	assert.doesNotMatch(bars, /class="seg\b/);
+});
+
+test("emphasis tables add an All phrases column only when more than one kind of emphasis is used", () => {
+	const withBlock = (content: string) => {
+		const synthetic = structuredClone(course);
+		synthetic.lessons[0]!.pages[0]!.blocks.push({ id: "emphasis-kinds", type: "text", line: 1, data: { content } });
+		return renderEmphasis(emphasisView(synthetic)).match(/<table class="blocks"[\s\S]*?<\/thead>/)?.[0] ?? "";
+	};
+	const bold = withBlock("<strong>Bold</strong> text");
+	assert.match(bold, />Bold phrases<\/th>/);
+	assert.doesNotMatch(bold, /All phrases/);
+	assert.match(bold, />Emphasised words<\/th>/);
+	assert.match(withBlock("<strong>Bold</strong> <em>Italic</em>"), />Bold phrases<\/th><th[^>]*>Italic phrases<\/th><th[^>]*>All phrases<\/th>/);
+});
+
+test("without model reviews, views say what is empty and why, and questions promise only what the report holds", async () => {
+	const { alignmentView } = await import("../src/alignment-view.ts");
+	const { conceptsView } = await import("../src/concepts-view.ts");
+	const { visualsView } = await import("../src/visuals.ts");
+	const { locateBlocks } = await import("../src/places.ts");
+	assert.match(html, /<p class="rule">This report has no concepts review and no objective groups from an alignment review, so the chart shows only the Course rows, and the New concepts, Objectives stated, Instruction, Activities and Knowledge checks columns are empty in Table mode\. Your AI assistant can run these reviews with Trace\.<\/p>/);
+	assert.match(html, /<p class="view-question">Which pages introduce lessons, give practice and review\?<\/p>/);
+	const traceGuideTerms = (page: string) => [...page.slice(page.indexOf('id="trace"'), page.indexOf("</section>", page.indexOf('id="trace"'))).matchAll(/<dt>([^<]*)<\/dt>/g)].map((match) => match[1]);
+	assert.deepEqual(traceGuideTerms(html), ["Long runs of pages with no Practice or Review and summary mark"]);
+	assert.match(html, /<p class="view-question">What does the course emphasise\?<\/p>/);
+	assert.match(html, /data-label="Glossary tooltip">No<\/td>/);
+	const refs = [1, 2, 3].map((lesson) => locateBlocks(course).find((block) => block.lessonNumber === lesson)!.ref);
+	const alignment = alignmentView(course, {
+		model: "synthetic", objectives: refs.map((ref, i) => ({ id: `O${i}`, text: `Explain idea ${i}`, ref, parent: null, fink: [] })),
+		checks: [{ ref: refs[2]!, purpose: "knowledge", pre: false, objectives: ["O0"], support: [] }],
+		overlaps: [], interpretation: [],
+	});
+	const concepts = conceptsView(course, { model: "synthetic", concepts: refs.map((ref, i) => ({ id: `C${i}`, name: `Idea ${i}`, prerequisites: [], occurrences: [{ ref, role: "defined" }] })), interpretation: [] });
+	const visuals = visualsView(course, { model: "synthetic", opportunities: [{ ref: refs[0]!, channel: "screen", span: "Step one then step two", structure: "sequence", elements: ["One", "Two"], form: "Diagram", note: "Keep the order" }], interpretation: [] }, shape.lessons);
+	const conceptsOnly = renderHtml(buildReport(course.course, { schema: course.schema, studioVersion: course.studioVersion }, courseHash(course), shape, traceView(course, shape.lessons, { concepts }), languageView(course), emphasisView(course)));
+	assert.match(conceptsOnly, /<p class="rule">This report has no objective groups from an alignment review, so the chart has no objective rows, and the Objectives stated, Instruction, Activities and Knowledge checks columns are empty in Table mode\. Your AI assistant can run this review with Trace\.<\/p>/);
+	assert.deepEqual(traceGuideTerms(conceptsOnly), ["New concepts bunched on a few pages"]);
+	const reviewed = renderHtml({ ...buildReport(course.course, { schema: course.schema, studioVersion: course.studioVersion }, courseHash(course), shape, traceView(course, shape.lessons, { alignment, concepts }), languageView(course), emphasisView(course, concepts, alignment)), alignment, concepts, visuals });
+	assert.doesNotMatch(reviewed, /This report has no|columns? (are|is) empty in Table mode/);
+	assert.deepEqual(traceGuideTerms(reviewed), ["Objectives stated but never practised or checked", "Long stretches of instruction with no activity or check", "New concepts bunched on a few pages"]);
+	assert.match(reviewed, /<p class="view-question">Where is each objective stated, taught, practised and checked\?<\/p>/);
+	assert.match(reviewed, /<p class="view-question">What does the course emphasise, and where could a diagram carry the text\?<\/p>/);
 });
 
 test("every view's data rows and list items carry explicit lesson information", async () => {

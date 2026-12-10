@@ -10,7 +10,7 @@ const STATUS_LABEL: Record<Status, string> = {
 	"earlier-lesson": "In an earlier lesson",
 	narration: "In narration only",
 	after: "Only after the check",
-	untaught: "Not taught in this course (prior knowledge?)",
+	untaught: "No instruction found (prior knowledge?)",
 	practised: "Activity",
 	"no-evidence": "No check or activity",
 };
@@ -179,17 +179,17 @@ export function renderFlow(view: FlowView, objectiveLessons: Record<string, numb
 	const total = view.pairs.length;
 	const keys: Array<[string, string]> = [];
 	if (view.pairs.some((pair) => pair.status !== "no-evidence")) keys.push(["flow-ordinary", "Linked pair"]);
-	if (view.pairs.some((pair) => CONCERN.has(pair.status))) keys.push(["flow-concern", view.partial ? `Something to look at: narration only, instruction after a check, or ${absence(true, "", "instruction or evidence")}` : "Something to look at: narration only, instruction after a check, no instruction, or no evidence"]);
+	if (view.pairs.some((pair) => CONCERN.has(pair.status))) keys.push(["flow-concern", view.partial ? `Something to look at: instruction in narration only or after the check, or ${absence(true, "", "instruction or evidence")}` : "Something to look at: instruction in narration only or after the check, no instruction, or no check or activity"]);
 	const table = flowTable(view, objectiveLessons);
 	return viewBlock({
 		id: "flow",
 		level: 3,
 		title: "Constructive alignment flow",
 		question: "How do objectives connect to evidence, and evidence to instruction?",
-		lead: `<p class="rule">Click a node or band to trace its paths; Escape clears.</p>${method(`<p class="rule">Each band pairs one objective group with one check or activity, ${total} in all; a check linked to two groups counts twice. Checks continue to when their instruction comes; activities stop at Evidence.</p>`)}`,
+		lead: `<p class="rule">Select a node or band to highlight its paths. Press Escape to clear.</p>${method(`<p class="rule">Each band joins one objective group to one check or activity: ${total} ${total === 1 ? "band" : "bands"} in all. A check linked to two groups has two bands. Bands for checks continue to the Instruction column, which shows when the instruction comes. Bands for activities end at Evidence.</p>`)}`,
 		chart: `${keys.length ? legend(keys) : ""}
 <div class="scroll" tabindex="0" role="region" aria-label="Constructive alignment flow">
-	<svg class="flow-chart" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" style="min-width:960px;max-width:100%;height:auto" role="img" aria-label="Alignment flow: ${view.objectives.length} objective groups, ${view.evidence.length} evidence groups, ${statuses.length} instruction timings; Table mode lists the linked items.">
+	<svg class="flow-chart" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" style="min-width:960px;max-width:100%;height:auto" role="img" aria-label="Constructive alignment flow: ${view.objectives.length} objective groups, ${view.evidence.length} evidence groups, ${statuses.length} instruction timings. Table mode lists the linked items.">
 <text class="page-label" x="${X[0]}" y="14" text-anchor="end">Objective groups</text><text class="page-label" x="${X[1]}" y="14">Evidence</text><text class="page-label" x="${X[2]}" y="14">Instruction</text>
 ${firstBands}${secondBands}
 ${nodeRects(left, X[0] as number, objectiveLabel, "left", (id) => count((p) => p.objective === id && p.status !== "no-evidence") === 0, (id) => topLevel.has(id), (id) => view.objectives.find((o) => o.id === id)?.page)}

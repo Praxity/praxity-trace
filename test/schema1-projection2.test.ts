@@ -85,10 +85,10 @@ test("media status, recorded endpoints and unresolved sidecar source reach the r
 	const html = readFileSync(join(dir, "report.html"), "utf8");
 	assert.deepEqual(report.source.mediaInventory.map((media: any) => media.source.availability), ["present", "present", "missing"]);
 	assert.equal(report.source.unlinkedNarration[0].location.file, "narration.yaml");
-	assert.match(html, /missing: \/assets\/missing.mp4/);
+	assert.match(html, /\/assets\/missing.mp4 \(file missing\)/);
 	assert.match(html, /narration.yaml:6–14/);
-	assert.match(html, /sidecar-recorded endpoint, full-file duration unknown/);
-	assert.match(html, /Scored; exact/);
+	assert.match(html, /matched to its script up to 1 s, not the file length/);
+	assert.match(html, /Scored, all or nothing/);
 	assert.doesNotMatch(html, /no correct answers, scoring, media details/);
 	assert.match(courseText(course), /Unresolved narration in L1 \(not linked or confirmed spoken\)/);
 	const bundle = join(dir, "alignment");

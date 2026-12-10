@@ -124,7 +124,7 @@ export function formatCommentsMarkdown(file: CommentsFile): string {
 export const COMMENTS_MARKUP = `<button type="button" id="comments-open" class="icon-button" aria-controls="comments-panel" aria-expanded="false" aria-label="Comments, 0" title="Comments">${icon("message-circle", 18)}<span class="comment-count" aria-hidden="true" hidden>0</span></button>
 <aside id="comments-panel" class="comments-panel" aria-labelledby="comments-title" hidden>
 <div class="comments-panel-head"><h2 id="comments-title">Comments</h2><button type="button" id="comments-close" class="icon-button" aria-label="Close comments" title="Close">${icon("x", 18)}</button></div>
-<p class="comments-hint">Select text, or click a chart mark, then choose ${icon("message-circle", 14)} to comment. For a table row, focus it and choose Comment on focused item.</p>
+<p class="comments-hint">To comment, select text or click a chart mark, then choose Comment on this, the speech-bubble button ${icon("message-circle", 14)} that appears beside it. To comment on a table row, move focus to the row, then choose Comment on focused item. Copy for assistant copies your comments to paste into your AI assistant.</p>
 <button type="button" id="comments-focused" class="text-button">${icon("message-circle")}Comment on focused item</button>
 <p id="comments-status" role="status"></p>
 <ul id="comments-list"></ul>
@@ -485,7 +485,7 @@ export function commentsClient() {
     pending = anchor || null;
     noteInput.value = existing?.note || '';
     const subject = existing || anchor?.data;
-    context.textContent = subject ? (subject.quote ? '“' + clipped(subject.quote.exact, 140) + '” · ' : '') + targetText(subject) : '';
+    context.textContent = subject ? (subject.quote ? '"' + clipped(subject.quote.exact, 140) + '" · ' : '') + targetText(subject) : '';
     context.hidden = !context.textContent;
     composerTitle.textContent = existing ? 'Edit comment' : 'Comment';
     if (deleteButton) deleteButton.hidden = !existing;

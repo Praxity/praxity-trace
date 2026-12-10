@@ -1,12 +1,18 @@
 # Praxity Trace
 
 Trace is a course review tool for learning designers. It reads a course and
-writes one report that shows how the course is built: what each lesson is made
-of, where objectives are stated, taught and checked, where the instruction for
-each knowledge check sits, what learners are asked to do, where concepts appear
-and return, and where the reading gets hard. Use it when you inherit a course,
-before a design review, or before you rewrite a lesson. Trace shows the course;
-you decide what to change.
+writes one report that shows how the course is built:
+
+- what each lesson is made of
+- where objectives are stated, taught and checked
+- where the instruction for each knowledge check sits
+- what learners are asked to do
+- where concepts appear and return
+- where the reading gets hard
+- whether the options of a knowledge check give away its key
+
+Use it when you inherit a course, before a design review, or before you rewrite
+a lesson. Trace shows the course; you decide what to change.
 
 Status: experimental. Views and the report format may change between versions.
 
@@ -54,9 +60,9 @@ every mark points to its lesson file and line.
 
 Some views need judgment, such as which knowledge check covers which objective.
 Trace never calls an LLM itself. It prepares a bundle with the course text, a
-prompt and the answer format; you run it through an LLM you already use, such as
-Claude or ChatGPT, which writes the answer; Trace checks the
-answer against this revision of the course and draws the view.
+prompt and the answer format. You run the bundle through an LLM you already use,
+such as Claude or ChatGPT, and save its answer. Trace checks the answer against
+this revision of the course and draws the view.
 
 ```sh
 praxity-trace prepare alignment course.json --out bundle/
@@ -64,18 +70,21 @@ praxity-trace prepare alignment course.json --out bundle/
 praxity-trace report course.json --out report/ --alignment bundle/answer.json
 ```
 
-The report labels these readings as interpretations. [skill/SKILL.md](skill/SKILL.md)
-documents every command and bundle for agents.
+The report labels these readings as interpretations. The item-cue probes work
+the same way, with separate solvers that never see the answer keys.
+[skill/SKILL.md](skill/SKILL.md) documents every command and bundle for agents.
 
 ## Limits
 
-- Studio schema 1 gives Trace supported text only. Correctness, scoring, media
-  details and measured audio durations are unavailable, and the report says so.
+- Studio's inspect output gives Trace the text of supported blocks only, and
+  the report says what is missing. Inspect output from older Studio versions
+  also lacks answer keys, scoring and media details. Trace does not measure
+  audio or video playback length.
 - HTML exports other than Studio's are read as far as their markup allows.
   Players that build their pages with JavaScript are not supported.
-- Rare words, sentence-structure patterns and the cohesion measures use English
-  word lists, so they run on English courses only. Other views work in any
-  language.
+- Rare words, sentence-structure patterns, the cohesion measures, most item-cue
+  checks and the masked item-cue probe use English word lists, so they run on
+  English courses only. Other views work in any language.
 - Trace gives no scores, grades or pass marks.
 
 ## Licence

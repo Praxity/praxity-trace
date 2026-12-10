@@ -9,12 +9,11 @@ export interface Reading {
 
 export const GUIDES = {
 	"item-cues": [
-		{ see: "Masked scoring unavailable", could: "Read each bank's masked reason and follow that row's detail. no-included-items means its choices were structurally excluded; review their codes and the writer's declared count. language-unconfirmed means missing, malformed or defaulted provenance. Scoring requires authored English lesson provenance and no listed-marker text conflict. A language or mask-space failure among included items also withholds the pooled score; that gate is unavailable. Compare pMin and pLowMin with the consumer threshold before using a scored tail. Stop and ask; never compute masked tails by hand or use a hand-masked fallback." },
-		{ see: "Keys concentrated at a position or length rank", could: "Compare the authored options across the bank, allowing for ties and runtime shuffling." },
+		{ see: "Keys concentrated at a position or length rank", could: "Compare the options of the items behind that count, allowing for options tied in length and for items that shuffle." },
 	],
 	trace: [
-		{ see: "Objectives stated but never practised or checked", could: "For each objective without a check or activity, inspect its stated page and decide where learners show that learning." },
-		{ see: "Long stretches of instruction with no activity or check", could: "Inspect where learners first use the instruction and whether that response needs preparation along the way." },
+		{ see: "Objectives stated but never practised or checked", could: "For each objective without a check or activity, open the page that states it and decide where learners show that learning." },
+		{ see: "Long stretches of instruction with no activity or check", could: "Find where learners first use that instruction, and check whether they need a chance to practise before then." },
 		{ see: "New concepts bunched on a few pages", could: "Open those pages and check how many ideas learners must distinguish before using them." },
 	],
 	anatomy: [
@@ -26,12 +25,12 @@ export const GUIDES = {
 	tasks: [
 		{ see: "A page asks for more than one task type", could: "Inspect each quoted request to see how the kinds of work fit together." },
 		{ see: "Work requested outside the course", could: "Read the quoted request and check where learners are told to complete and submit the work.", mode: "table" },
-		{ see: "Unclassified or unsupported pages", could: "Open the source page and check whether its task request is available in the inspected text." },
+		{ see: "Unclassified or unsupported pages", could: "Open the source page and check whether it asks for work in a block Trace cannot read." },
 	],
 	pace: [
 		{ see: "Narration much longer than reading time", could: "The audio may add explanation. Check whether learners can also read it in captions or a script." },
-		{ see: "A few pages far longer than their neighbours", could: "Open those pages and inspect the passages or media that account for the extra time." },
-		{ see: "A steep stretch of the running total", could: "The steepest section adds the most time; inspect those pages if course duration is under review.", paceMode: "cumulative" },
+		{ see: "A few pages far longer than their neighbours", could: "Open those pages and find the passages or narration scripts that account for the extra time." },
+		{ see: "A steep stretch of the running total", could: "Those pages add the most time. Open them first if the course needs to be shorter.", paceMode: "cumulative" },
 	],
 	evidence: [
 		{ see: "An objective group with no check or activity", could: "Read the grouped objectives and identify where learners could demonstrate each stated action." },
@@ -72,30 +71,30 @@ export const GUIDES = {
 		{ see: "Pairs stated but never checked", could: "Inspect where learners are asked to choose between the two ideas." },
 	],
 	"sentence-length": [
-		{ see: "Sentences past the dashed line or among the longest", could: "Read the longest sentences and check which steps or qualifications could be separated." },
+		{ see: "Sentences past the dashed line or among the longest", could: "Read them and check which steps or qualifications could become separate sentences." },
 		{ see: "Narration sentences longer than on-screen ones", could: "Long spoken sentences are harder to revisit. Check whether learners have a readable script or transcript." },
 	],
 	readability: [
 		{ see: "A lesson with few shared words between sentences", could: "Open a passage and check whether each sentence makes its connection to the previous one clear." },
-		{ see: "Few causal or contrast connectives in an explanatory lesson", could: "Open an explanatory passage with few links between sentences and check whether its cause or contrast is actually stated." },
-		{ see: "A lesson high on several measures at once", could: "Read its flagged sentences together to see which wording accounts for the counts." },
-		{ see: "A lesson several Flesch–Kincaid grades above the rest", could: "Compare its sentence lengths and subject terms with a lower-scoring lesson." },
+		{ see: "Few causal or contrast connectives in an explanatory lesson", could: "Open an explanatory passage and check whether it states the cause or contrast it relies on." },
+		{ see: "A lesson high on sentence length, clause cues and rare words together", could: "Read its sentences listed in Sentence structure and Sentences to review by page to see which wording accounts for the counts." },
+		{ see: "A lesson several Flesch–Kincaid grades above the rest", could: "Compare its sentence lengths and subject terms with a lesson at a lower grade." },
 	],
 	structure: [
-		{ see: "Clusters of possible passive patterns or front-loaded sentences", could: "Open the examples below that lesson's counts and check whether the marked wording hides the actor or delays the main point." },
-		{ see: "The same construction repeating in one lesson", could: "Read the examples together and check whether the same revision would clarify each one." },
+		{ see: "Clusters of possible passive patterns or front-loaded sentences", could: "Open the sentences under that lesson's counts and check whether the underlined wording hides who acts or delays the main point." },
+		{ see: "The same construction repeating in one lesson", could: "Read those sentences together and check whether the same revision would clarify each one." },
 	],
 	"page-review": [
-		{ see: "A page with several counts at once", could: "Open its sentences below the chart and check which wording a learner must work through before the task itself." },
+		{ see: "A page with several counts at once", could: "Open that page under Sentences and rare words by page and check which wording learners must work through before they reach the task." },
 		{ see: "Flagged sentences in questions", could: "Read the question and its options and check whether the wording, rather than the skill, decides who answers correctly." },
-		{ see: "Counts rising in later lessons", could: "Compare a late page with an early one and check whether the extra length carries new content." },
+		{ see: "Counts rising in later lessons", could: "Compare a late page with an early one to see which count rises, then read the sentences behind it under Sentences and rare words by page." },
 	],
 	vocabulary: [
-		{ see: "A lesson with many rare words", could: "Inspect the rare-word list and check how the lesson explains its subject terms." },
+		{ see: "A lesson with many rare words", could: "Open the Rare words list and check how the lesson explains its subject terms." },
 		{ see: "Rare words with no glossary tooltip", could: "Check whether the nearby text explains the word or uses it as an example." },
 	],
 	acronyms: [
-		{ see: "Acronyms never spelled out", could: "Read the first use and check whether the intended audience has enough information to decode it." },
+		{ see: "Acronyms Trace did not find spelled out", could: "Read the first use and check whether the intended audience has enough information to decode it." },
 	],
 	terms: [
 		{ see: "Flags clustered in one lesson", could: "Open the flags in that lesson and check what prior knowledge its passages assume." },
@@ -103,7 +102,7 @@ export const GUIDES = {
 	],
 	emphasis: [
 		{ see: "A high share of emphasised words", could: "Open a page with many marked phrases and check which words still stand out." },
-		{ see: "Emphasis on labels rather than concepts", could: "Read the phrase list and check whether formatting helps learners find the ideas they need.", mode: "table" },
+		{ see: "Emphasised phrases that are not key ideas", could: "Read the phrase list and check whether each emphasised phrase is an idea learners need to notice.", mode: "table" },
 	],
 	visuals: [
 		{ see: "A passage that states several steps, branches or pairings", could: "Read the quoted passage and check whether a diagram could show those relationships while preserving its qualifications." },
@@ -114,10 +113,19 @@ export type ViewId = keyof typeof GUIDES;
 export const VIEW_IDS = Object.keys(GUIDES) as ViewId[];
 export const isViewId = (value: unknown): value is ViewId => typeof value === "string" && Object.hasOwn(GUIDES, value);
 
+const COURSE_ROWS_GUIDE: Reading = { see: "Long runs of pages with no Practice or Review and summary mark", could: "Open the pages in that run and decide where learners need to practise or review what those pages teach before the lesson moves on." };
+
+export function traceGuides(reviews: { groups: boolean; concepts: boolean }): Reading[] {
+	const [objectives, instruction, concepts] = GUIDES.trace;
+	const readings = [...(reviews.groups ? [objectives!, instruction!] : []), ...(reviews.concepts ? [concepts!] : [])];
+	return readings.length ? readings : [COURSE_ROWS_GUIDE];
+}
+
 export function itemCueGuides(view?: ItemCuesView): Reading[] {
 	const rows = view ? [view.course, ...view.banks] : [];
 	const readings: Reading[] = [...GUIDES["item-cues"]];
-	if (rows.some(row => row.choicesOnly)) readings.push({ see: "Plain choices-only above guessing", could: "Does the stem matter? Subject knowledge may identify the only generally true option. This remains a stem diagnostic and cannot supply the masked gate." });
-	if (rows.some(row => row.coverTheOptions)) readings.push({ see: "Cover-the-options answers need judgement", could: "Have a separate fresh judge compare each stem, answer and key by meaning. A paraphrase can match; non-text content can explain why the solver could not tell.", mode: "table" });
+	if (rows.some(row => !row.masked.applies && row.masked.reason !== "no-included-items")) readings.unshift({ see: "The masked probe can't run on a bank", could: "The note under the results table gives the cause. Where it names a change, such as setting the lesson language, make it and ask your AI assistant to run the probes again. Until every bank can run, the course row has no masked score." });
+	if (rows.some(row => row.choicesOnly)) readings.push({ see: "Choices-only probe above guessing", could: "The solver found keys without reading the questions. Check whether each key it found is the only option true on its own; if so, make the distractors true statements that don't answer this question. Subject knowledge alone can also explain the result." });
+	if (rows.some(row => row.coverTheOptions)) readings.push({ see: "Questions answered differently from the key, or not at all", could: "Read the question without its options. If it allows another answer, add the detail that decides it. If the solver couldn't tell, check whether the question depends on an image or media it couldn't see.", mode: "table" });
 	return readings;
 }

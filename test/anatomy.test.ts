@@ -647,6 +647,7 @@ test("rhythm says when a model's activities decided its stretches", async () => 
 	const html = renderAnatomy({ anatomy: [lesson], rhythm: withModel, speakingWpm: 150 });
 	assert.match(html, /class="defined generated"[^>]*title="[^"]*gpt-test/);
 	assert.doesNotMatch(renderAnatomy({ anatomy: [lesson], rhythm: measured, speakingWpm: 150 }), /class="rhythm"[\s\S]*class="defined generated"/);
+	assert.match(renderAnatomy({ anatomy: [lesson], rhythm: measured, speakingWpm: 150 }), /<p class="rhythm-title">Longest stretches of four or more pages without an activity or knowledge check<\/p><ul>/);
 });
 
 test("the text profile counts shared words between adjacent sentences and causal and contrastive connectives", async () => {

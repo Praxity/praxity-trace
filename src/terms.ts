@@ -113,7 +113,7 @@ export function termsView(course: Course, answer: TermsAnswer): TermsView {
 const KIND_LABEL: Record<Kind, string> = { term: "Unexplained term", reference: "Unclear reference", premise: "Unstated premise" };
 const KIND_HELP: Record<Kind, string> = {
 	term: "A word, name or acronym a newcomer may not know, used before anything on screen, in a tooltip, in narration or in a transcript explains it.",
-	reference: "A word such as this, it or however whose referent or contrast is unclear, far away, or only in the other channel.",
+	reference: "A word such as this, it or however whose referent or contrast is unclear, far away, or only in another channel, such as narration for an on-screen word.",
 	premise: "A statement that relies on a fact, step or claim the course has not given.",
 };
 const kindName = (kind: Kind) => `<abbr class="defined" tabindex="0" title="${esc(KIND_HELP[kind])}">${KIND_LABEL[kind]}</abbr>`;
@@ -152,8 +152,8 @@ export function renderTerms(view: TermsView): string {
 		level: 3,
 		title: "Terms and missing explanations",
 		question: "Where might a newcomer to the subject get stuck?",
-		lead: `<p class="rule">Flags are ${generated(view.model, "interpretations")} of what a newcomer may need explained; dot area shows their count.</p>${method(`<p class="rule">Glossary tooltips count as explanations.</p>`)}`,
-		chart: `<div class="table-wrap" role="img" aria-label="Flags by lesson and kind; the table view lists each flag.">${kindMatrix(view)}</div>`,
+		lead: `<p class="rule">Each flag is a model's ${generated(view.model, "interpretation")} of something a newcomer to the subject may need explained. Dot area shows the number of flags.</p>${method(`<p class="rule">Glossary tooltips count as explanations.</p>`)}`,
+		chart: `<div class="table-wrap" role="img" aria-label="Flags by lesson and kind; Table mode lists each flag.">${kindMatrix(view)}</div>`,
 		table: flagTable(view),
 	})}
 ${generatedSummary(view.model, view.interpretation.map((item) => `<li>${esc(item.text)} <span class="file">${wheres(view.places, item.refs)}</span></li>`).join(""), "unexplained terms")}`;

@@ -50,7 +50,7 @@ test("real Studio schema 1 fixture reaches every prepare bundle and report, and 
 		const previews = JSON.parse(html.match(/<script type="application\/json" id="page-previews">([^<]*)<\/script>/)![1]!);
 		assert.ok(Object.values(previews).some((p) => (p as { unknownResponses: number }).unknownResponses > 0));
 		assert.ok(Object.values(previews).every((p) => (p as { partial: boolean }).partial));
-		assert.match(html, /responses with unknown correctness/);
+		assert.match(html, /activities or checks with unknown answers/);
 		const tree = parseFragment(html);
 		const nodes: Array<{ tagName?: string; attrs?: Array<{ name: string; value: string }> }> = [];
 		function walk(node: unknown) {

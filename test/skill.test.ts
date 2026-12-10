@@ -39,7 +39,7 @@ test("skill keeps judge evidence out of the bundle and edits course source throu
 });
 
 test("masked workflow documents provenance and prohibits manual gate fallbacks", async () => {
-	for (const file of ["skill/SKILL.md", "skill/references/report.md", "docs/adr/0002-model-work-through-bundles.md", "src/guides.ts"]) {
+	for (const file of ["skill/SKILL.md", "skill/references/report.md", "docs/adr/0002-model-work-through-bundles.md"]) {
 		const text = await readFile(file, "utf8");
 		assert.match(text, /language-unconfirmed/, file);
 		assert.match(text, /(?:gate is unavailable|gate is on hold)/, file);

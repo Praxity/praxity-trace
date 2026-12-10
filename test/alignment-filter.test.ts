@@ -36,7 +36,7 @@ test("all alignment table rows declare lesson membership", () => {
 });
 
 test("evidence and flow groups match later statements and evidence lessons", () => {
-	for (const label of ["Evidence dot matrix", "Evidence by objective group", "Constructive alignment pairs"]) {
+	for (const label of ["Evidence by objective group and page", "Evidence by objective group", "Constructive alignment pairs"]) {
 		const rows = rowsOf(label);
 		assert.match(rows[0]!, /data-lessons="1 2 3"/);
 		assert.match(rows[1]!, /data-lessons="4"/);
@@ -70,5 +70,5 @@ test("trace objective rows retain full group tooltips, statement sources and par
 	assert.match(second, /data-label="What the group shares">Shared learning<\/td>/);
 	assert.doesNotMatch(table, /rowspan/);
 	assert.match(markup, /tabindex="0" role="region" aria-label="Course trace objective groups"/);
-	assert.match(markup, /Comment on a group to split it\./);
+	assert.match(markup, /To ask for a group to be split, comment on it\./);
 });

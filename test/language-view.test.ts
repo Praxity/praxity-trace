@@ -69,9 +69,9 @@ test("merged sentence views keep examples below their data and retire the separa
 		for (const disclosure of disclosures) assert.equal(attr(disclosure, "open"), undefined);
 		assert.deepEqual(examples.filter((node) => tag(node) === "li").map((node) => attr(node, "id")), view.flagged.passive.filter((sentence) => sentence.lesson === lesson).map((sentence) => sentence.id));
 	}
-	assert.match(renderSentences(view), /<summary>Possible passive patterns · 2<\/summary>/);
+	assert.match(renderSentences(view), /<summary>Possible passive patterns \(2\)<\/summary>/);
 	const french = renderSentences(languageView({ ...course, course: { ...course.course, locale: "fr" } }));
-	assert.match(french, /Sentence examples need English/);
+	assert.match(french, /The patterns need English word lists, so for this course's language the table shows only sentence counts\./);
 	assert.match(french, /<td class="num" role="cell" data-label="Sentences">1<\/td><td colspan="5" role="cell">Not measured for this language/);
 	assert.doesNotMatch(french, /<details class="review-group">/);
 	assert.match(french, /<ol class="longest">/);
@@ -93,8 +93,8 @@ test("word familiarity keeps Zipf values and frequency thresholds inside method 
 	assert.doesNotMatch(outsideMethods, /Zipf|per million|in a million/);
 	assert.match(outsideMethods, /Uncommon per 1,000 words/);
 	assert.match(outsideMethods, /Rare per 1,000 words/);
-	assert.match(html, /uncommon means Zipf 3 to below 4/);
-	assert.match(html, /rare means below Zipf 3/);
+	assert.match(html, /Uncommon: one to fewer than ten uses per million words \(Zipf 3 to below 4\)/);
+	assert.match(html, /Rare: fewer than one use per million words \(below Zipf 3\)/);
 	assert.ok(view.vocabulary?.rare.some((word) => typeof word.zipf === "number" || word.zipf === null));
 });
 
@@ -185,7 +185,7 @@ test("sentence length plots the reference inside a shared scale, including refer
 		assert.equal(Number(match[1]), 260 + reference / cap * 560);
 		assert.ok(Number(match[1]) < 820);
 		assert.ok(rendered.includes(`>${cap}+</text>`));
-		assert.ok(rendered.includes(`Sentences of ${cap} words or more sit at ${cap}+`));
+		assert.ok(rendered.includes(`Sentences of ${cap} words or more are drawn at ${cap}+`));
 	}
 });
 
@@ -306,15 +306,16 @@ test("courses without transcript text keep two channels and the earlier wording"
 	assert.deepEqual(Object.keys(view.vocabulary!.lessons[0]!), ["screen", "narration"]);
 	assert.doesNotMatch(html.replace(/<details class="method guide">[\s\S]*?<\/details>/g, ""), /transcript/i);
 	for (const text of [
-		"On-screen text and narration are measured separately.",
-		"It includes on-screen and narration sentences. The examples list up to 12 longest sentences across the course; identical on-screen and narration text on the same page appears once.",
-		"n means narration. Lists combine on-screen and narration sentences, so their counts sum both channels.",
-		"Shared words: adjacent sentences on the same page, on screen or in narration, that share",
-		"Runs of two to six capital letters, on screen, in tooltips and in narration.",
+		"Trace measures on-screen text and narration separately.",
+		"across all on-screen and narration sentences.",
+		"Longest sentences lists up to 12 of the longest sentences in the course. When on-screen text and narration on the same page are identical, the sentence appears once.",
+		"and 3.9.n2 the second narration sentence. Each list holds the lesson's on-screen and narration sentences together, so its count is the total of both rows.",
+		"Shared words: the share of pairs of adjacent sentences on the same page, both on screen or both in narration, where the second repeats",
+		"runs of two to six capital letters on screen, in tooltips and in narration.",
 		'aria-label="Sentence lengths in words for each lesson, on screen and in narration."',
 		'height="108"',
 		"How long are the sentences, on screen and in narration?",
-		"sentences (dot area)",
+		"</svg> by dot area</span>",
 	]) assert.ok(html.includes(text), text);
 	assert.doesNotMatch(html, /<rect class="sentence/);
 	assert.equal(lessonRows(html, "Sentences by length", 1).length, 2);
@@ -378,16 +379,17 @@ test("Lantern Marsh transcript rows appear in every language table and in the se
 	assert.match(LANGUAGE_STYLE, /\.key\.sentence-transcript\{background:var\(--ink\);width:7px;height:7px\}/);
 	assert.doesNotMatch(LANGUAGE_STYLE.split("\n").flatMap((line) => line.split("}")).filter((rule) => rule.includes("transcript")).join("}"), /--look|--accent/);
 	for (const text of [
-		"On-screen text, narration and transcripts are measured separately.",
-		"They follow the same counting rules as narration and stay a separate channel.",
-		"Caption cue boundaries and line wraps do not end a sentence, because one sentence can span several cues.",
-		"Trace does not time them, because it has no playback length for the media.",
-		"Studio's inspect output does not include caption track contents",
-		"It includes on-screen, narration and transcript sentences.",
-		"n means narration and t a transcript.",
+		"Trace measures on-screen text, narration and transcripts separately.",
+		"Trace counts them by the same rules as narration but reports them separately.",
+		"A caption cue boundary or line wrap does not end a sentence, because one sentence can span several cues.",
+		"Trace does not time transcripts, because it does not know how long the media plays.",
+		"When Trace reads the course from Studio rather than from an HTML export, it does not receive caption files, so their text is not counted.",
+		"across all on-screen, narration and transcript sentences.",
+		"When two channels on the same page have identical text, the sentence appears once.",
+		"3.9.n2 the second narration sentence and 3.9.t2 the second transcript sentence. Each list holds the lesson's on-screen, narration and transcript sentences together, so its count is the total of the lesson's rows.",
 		"on screen, in tooltips, in narration and in transcripts.",
 		"How long are the sentences, on screen, in narration and in transcripts?",
-		"sentences (mark area)",
+		"</svg> by mark area</span>",
 	]) assert.ok(rendered.includes(text), text);
 	assert.doesNotMatch(rendered, /on screen and in narration\?|dot area/);
 });
@@ -504,7 +506,7 @@ test("sentences to review by page count long sentences, possible passives in pro
 	const rows = [["Opening forms", "1.1", "103", "1", "2", "2", "0"], ["Check", "1.2", "13", "0", "1", "0", "1"], ["Wrap-up", "1.3", "0", "0", "0", "0", "0"]];
 	assert.deepEqual(lessonRows(rendered, "Sentences to review by page", 1), rows);
 	assert.equal(renderSentences(JSON.parse(JSON.stringify(measured))), rendered);
-	assert.match(rendered, /Most on one page, long sentences: Opening forms \(1\); possible passive patterns: Opening forms \(2\)/);
+	assert.match(rendered, /Highest on one page: 1 long sentence on Opening forms, 2 possible passive patterns on Opening forms and 2 rare words without a tooltip on Opening forms\./);
 	assert.match(rendered, /<title>Opening forms: 1 long sentence<\/title>/);
 	assert.match(rendered, /<li data-lesson="1" data-sentence="1\.2\.q1"><q>Which form was signed by the manager\?<\/q> <span class="file"><code>1\.2\.q1<\/code> · possible passive · question · <span data-ref="[^"]+"><span data-page="1\.2" title="[^"]*lesson-1\.prax:\d+"/);
 	assert.match(rendered, /<td class="where" data-sort="3"[^>]*>1\.3<\/td>/);
