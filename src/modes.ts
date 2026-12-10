@@ -282,7 +282,7 @@ export const MODES_STYLE = `
 .view:has(>.view-head .seg-mode input[value=chart]:checked) [data-guide-mode=table],.view:has(input[name=pace-view][value=page]:checked) [data-guide-pace=cumulative],.view:has(>.view-head .seg-mode input[value=table]:checked) [data-guide-pace=cumulative]{display:none}
 .legend-item{white-space:nowrap;display:inline-flex;align-items:center}
 .mode-narrow-note{display:none;color:var(--ink-2);font-size:.85rem}
-@media (max-width:600px){.view{display:flex;flex-direction:column}.view>:is(:has(~.mode-narrow-note,~.mode-table.only),.view-notes){order:-1}.view>.mode-chart{display:none!important}.view>.mode-table{display:block!important}.view-head .seg-mode{display:none}.mode-narrow-note{display:block}.view [data-guide-mode=table]{display:block!important}.view [data-guide-pace=cumulative]{display:none!important}}
+@media (max-width:600px){.view>.mode-chart{display:none!important}.view>.mode-table{display:block!important}.view-head .seg-mode{display:none}.mode-narrow-note{display:block}.view [data-guide-mode=table]{display:block!important}.view [data-guide-pace=cumulative]{display:none!important}}
 /* Table reflow (reflowTables). Tables stack at the width where charts give way to tables: below it
    most tables' columns no longer fit, and WCAG 1.4.10 asks for no sideways scrolling at 320 CSS px.
    Wider screens keep columns and scroll wide tables sideways. Each row becomes "column: value"

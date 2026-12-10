@@ -32,7 +32,7 @@ The original comment reported that Chromium drops table semantics after block di
 
 Every table outside the chart is data a reader may need at 320 CSS px, the lead's included.
 
-The lead stays above the data. "How this is counted" and "What to look for" follow the data in one row, so a reader reaches the chart or table first. At 600 CSS px and under, CSS order puts that row back above the table, because a stacked table can run to many screens.
+The lead stays above the data. "How this is counted" and "What to look for" follow the data in one row, so a reader reaches the chart or table first. They follow the data at every width. Moving them above the table with CSS order on narrow screens would make the visual order differ from the DOM order, so keyboard focus and screen readers would reach them in a different place from where they appear (WCAG 2.2 SC 2.4.3 and 1.3.2). The report is not designed for phone reading.
 
 ### `src/modes.ts`: `modesClient`
 

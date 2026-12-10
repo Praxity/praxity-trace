@@ -449,6 +449,8 @@ test("the head keeps one meta line and the reviews in this report, and About thi
 	assert.match(about, /<p class="meta">Read from Studio 0\.3\.0, course revision <code>0d6938468559<\/code>\.<\/p>/);
 	assert.match(page, /<li><a class="" href="#about" aria-label="About this report"><span class="toc-label">About this report<\/span><\/a><\/li><\/ul><\/nav>/);
 	assert.match(page, /A bank is an <a href="#assessment-groups">assessment group<\/a>/);
+	assert.match(page, /Studio's recorded narration times, listed in <a href="#about">About this report<\/a> under Media files, assessment groups and narration recordings, are not used/);
+	assert.doesNotMatch(page, /top of the report/);
 	const exported = join(directory, "html");
 	assert.equal(spawnSync(process.execPath, ["src/cli.ts", "report", "test/fixtures/html/studio", "--out", exported], { encoding: "utf8" }).status, 0);
 	const fromHtml = readFileSync(join(exported, "report.html"), "utf8");

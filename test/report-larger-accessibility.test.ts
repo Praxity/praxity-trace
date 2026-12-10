@@ -75,29 +75,47 @@ test("larger report keeps visual tables decorative and disclosures reachable", {
 				if (width === 320) assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, "Disclosure sizing must preserve narrow report reflow");
 			}
 		});
-		await context.test("disclosures follow the data, except on narrow screens where they stay above the stacked table", async () => {
+		await context.test("disclosures follow the data at every width", async () => {
 			await page.locator('input[name="mode-all"][value="table"]').check();
 			for (const width of [1440, 600, 320]) {
 				await page.setViewportSize({ width, height: 900 });
 				const order = await page.locator(".view").evaluateAll(views => views.flatMap(view => {
 					const notes = view.querySelector(":scope > .view-notes"), table = view.querySelector(":scope > .mode-table");
 					if (!notes || !table?.getClientRects().length) return [];
-					return [{ view: view.id, notesFirst: notes.getBoundingClientRect().bottom <= table.getBoundingClientRect().top }];
+					return [{ view: view.id, below: notes.getBoundingClientRect().top >= table.getBoundingClientRect().bottom }];
 				}));
 				assert.ok(order.length > 5, "Fixture must have views with disclosures and tables");
-				assert.deepEqual(order.filter(item => item.notesFirst !== (width <= 600)), [], `${width} CSS px: disclosures ${width <= 600 ? "above" : "below"} the table`);
+				assert.deepEqual(order.filter(item => !item.below), [], `${width} CSS px: disclosures below the table`);
 			}
 			await page.setViewportSize({ width: 1440, height: 900 });
 			await page.locator('input[name="mode-all"][value="chart"]').check();
 		});
 		await context.test("table headers show their whole label", async () => {
 			await page.setViewportSize({ width: 1440, height: 900 });
-			await page.locator('input[name="mode-all"][value="table"]').check();
-			const clipped = await page.locator(".report-content thead th").evaluateAll(heads => heads
-				.filter(head => head.getClientRects().length && head.scrollWidth > head.clientWidth + 1)
-				.map(head => head.textContent?.trim()));
-			assert.deepEqual(clipped, [], "No table header may be cut off");
-			await page.locator('input[name="mode-all"][value="chart"]').check();
+			for (const mode of ["table", "chart"]) {
+				await page.locator(`input[name="mode-all"][value="${mode}"]`).check();
+				const clipped = await page.locator(".report-content thead th").evaluateAll(heads => heads
+					.filter(head => head.getClientRects().length && head.scrollWidth > head.clientWidth + 1)
+					.map(head => head.textContent?.trim()));
+				assert.deepEqual(clipped, [], `${mode} mode: no table header may be cut off`);
+			}
+			assert.ok(await page.locator(".cue-matrix thead th").first().isVisible(), "Chart mode must show the Item cues matrix headers");
+		});
+		await context.test("a link to the assessment groups opens their closed disclosure", async () => {
+			await page.setViewportSize({ width: 1440, height: 900 });
+			const evidence = page.locator("details.source-evidence");
+			assert.equal(await evidence.evaluate(details => (details as HTMLDetailsElement).open), false, "Fixture must start with the disclosure closed");
+			await page.locator("#view-item-cues > .view-notes > details.method:not(.guide) > summary").click();
+			const link = page.locator('#view-item-cues a[href="#assessment-groups"]');
+			await link.click();
+			assert.equal(await evidence.evaluate(details => (details as HTMLDetailsElement).open), true);
+			assert.ok(await page.locator("#assessment-groups").isVisible());
+			await evidence.evaluate(details => { (details as HTMLDetailsElement).open = false; });
+			await link.evaluate(element => element.addEventListener("click", event => event.preventDefault(), { once: true }));
+			await link.click();
+			assert.equal(await evidence.evaluate(details => (details as HTMLDetailsElement).open), true, "Trace opens the disclosure itself, without the browser's fragment navigation");
+			await evidence.evaluate(details => { (details as HTMLDetailsElement).open = false; });
+			await page.locator("#view-item-cues > .view-notes > details.method:not(.guide)").evaluate(details => { (details as HTMLDetailsElement).open = false; });
 		});
 		await context.test("the lesson filter hides rows and items from other lessons, then resets", async () => {
 			await page.setViewportSize({ width: 1440, height: 900 });
@@ -167,6 +185,31 @@ test("larger report keeps visual tables decorative and disclosures reachable", {
 			assert.equal(await page.locator("#comments-status").textContent(), "Stored comments could not be read.");
 			assert.equal(await page.locator("#comments-open").getAttribute("aria-label"), "Comments, 0");
 			await page.evaluate(() => localStorage.clear());
+		});
+		await context.test("a comment on a view's notes takes the view's own heading", async () => {
+			await page.reload();
+			await page.setViewportSize({ width: 1440, height: 900 });
+			await page.locator('input[name="mode-all"][value="table"]').check();
+			const notes = page.locator("#view-item-cues > .view-notes > details.method:not(.guide)");
+			await notes.evaluate(details => { (details as HTMLDetailsElement).open = true; });
+			const quote = notes.locator(":scope > p").first();
+			await quote.scrollIntoViewIfNeeded();
+			await quote.evaluate(element => {
+				const range = document.createRange();
+				range.selectNodeContents(element);
+				getSelection()!.removeAllRanges();
+				getSelection()!.addRange(range);
+			});
+			await quote.dispatchEvent("mouseup");
+			await page.locator("#comments-selection").click();
+			await page.locator("#comments-note").fill("Shorten this.");
+			await page.locator("#comments-save").click();
+			const stored = await page.evaluate(() => Object.entries(localStorage).filter(([key]) => key.startsWith("praxity-trace-comments:")));
+			const [comment] = parseComments(stored[0]![1]).comments;
+			assert.equal(comment?.view, "item-cues");
+			assert.equal(comment?.heading, "Item cues");
+			await page.evaluate(() => localStorage.clear());
+			await notes.evaluate(details => { (details as HTMLDetailsElement).open = false; });
 		});
 	} finally { await browser.close(); }
 });
