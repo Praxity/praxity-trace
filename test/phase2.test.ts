@@ -59,9 +59,9 @@ test("tasks join primary and quoted refs exactly to objective evidence, with no 
 	const html = renderTasks(view);
 	assert.match(html, /Linked through the alignment review/);
 	assert.match(html, /No alignment link/);
-	assert.match(html, /Instruction links are recorded for knowledge checks only/);
-	assert.match(html, /Objectives · <abbr[^>]*generated/);
-	assert.match(html, /Instruction · <abbr[^>]*generated/);
+	assert.match(html, /Only knowledge checks have instruction links\./);
+	assert.match(html, /Objectives \(<abbr[^>]*generated/);
+	assert.match(html, /Instruction \(<abbr[^>]*generated/);
 	assert.match(html, /data-ref="1\.4\.2" data-page="1\.4"/);
 	assert.doesNotMatch(renderTasks(tasksView(course, answer)), /Linked through|Objectives ·|Instruction ·/);
 });
@@ -111,7 +111,7 @@ test("feedback distinguishes supplied prose, empty fields and absent fields in b
 		for (const html of [renderAvailability(context.availability), renderTasks(tasksView(course, answer, context)), renderTasks(tasksView(course, answer))]) {
 			assert.match(html, /Reason &#38; explanation/);
 			assert.match(html, /Empty feedback/);
-			assert.match(html, /Feedback not supplied by the input/);
+			assert.match(html, /Feedback not available to Trace/);
 			assert.doesNotMatch(html, /<p>Reason/);
 		}
 		if (course.schema === "praxity-inspect/0") assert.deepEqual(feedbackText(checks[0]!.block).items.map(item => item.source), ["incorrect", "correct", "feedback", "options[0].feedback"]);
@@ -128,10 +128,10 @@ test("partial absence claims point to coverage while complete inputs retain thei
 		const context = links(course, review([knowledge(check.ref)], [objective("O1", blocks[0]!.ref)]));
 		const html = renderAlignment(context.alignment, positions => renderAvailability(context.availability, positions));
 		if (partial) {
-			assert.match(html, /Instruction not found in the inspected content/);
-			assert.match(html, /A check or activity was not found in the inspected content/);
+			assert.match(html, /Instruction not found in the text Trace could read/);
+			assert.match(html, /A check or activity was not found in the text Trace could read/);
 			assert.match(html, /href="#coverage"/);
-			assert.doesNotMatch(html, />No instruction found<|>no instruction found<|Not taught in this course/);
+			assert.doesNotMatch(html, />No instruction found<|>no instruction found<|No instruction found \(prior knowledge\?\)/);
 		} else {
 			assert.match(html, /No check or activity/);
 			assert.match(html, /No instruction found/);
@@ -139,23 +139,23 @@ test("partial absence claims point to coverage while complete inputs retain thei
 		}
 		const concepts = conceptsView(course, { model: "fixture", concepts: [{ id: "C1", name: "Rule", prerequisites: ["C2"], occurrences: [{ ref: blocks[0]!.ref, role: "defined" }] }, { id: "C2", name: "Term", prerequisites: [], occurrences: [{ ref: blocks[1]!.ref, role: "mentioned" }] }], interpretation: [] });
 		const conceptHtml = renderConcepts(concepts);
-		assert.match(conceptHtml, partial ? /a knowledge check was not found in the inspected content/ : /1 defined concept has no knowledge check/);
-		assert.match(conceptHtml, partial ? /definition was not found in the inspected content/ : /Never defined/);
+		assert.match(conceptHtml, partial ? /a knowledge check was not found in the text Trace could read/ : /1 defined concept has no knowledge check/);
+		assert.match(conceptHtml, partial ? /definition was not found in the text Trace could read/ : /Never defined/);
 		const taskHtml = renderTasks(tasksView(course, { model: "fixture", annotations: [] }));
-		assert.match(taskHtml, partial ? /A supported task type for this page was not found in the inspected content/ : /No supported task type was assigned to this page/);
+		assert.match(taskHtml, partial ? /A supported task type for this page was not found in the text Trace could read/ : /No supported task type was assigned to this page/);
 		const shape = anatomy(course);
 		const anatomyHtml = renderAnatomy({ anatomy: shape.lessons, rhythm: { withoutAction: [], textOnly: [], generatedBy: null }, speakingWpm: shape.speakingWpm });
-		if (partial && shape.lessons.some(lesson => lesson.marks.some(mark => mark.knowledgeCheck === null))) assert.match(anatomyHtml, /Correctness not found in the inspected content · <a href="#coverage">/);
+		if (partial && shape.lessons.some(lesson => lesson.marks.some(mark => mark.knowledgeCheck === null))) assert.match(anatomyHtml, /right answer unknown \(see <a href="#coverage">coverage note<\/a>\)/);
 	}
 	const { course } = taskFixture("awareness");
-	assert.match(renderTasks(tasksView(course, { model: "fixture", annotations: [] })), /not found in the inspected content/);
+	assert.match(renderTasks(tasksView(course, { model: "fixture", annotations: [] })), /not found in the text Trace could read/);
 	assert.equal(absence(false, "None", "Instruction"), "None");
 });
 
 test("SVG absence qualifiers stay noninteractive while HTML retains the coverage link", () => {
-	assert.equal(absence(true, "No instruction found", "Instruction", "svg"), "Instruction not found in the inspected content · <tspan>coverage note</tspan>");
-	assert.equal(absence(true, "No instruction found", "Instruction", "html"), 'Instruction not found in the inspected content · <a href="#coverage">coverage note</a>');
-	assert.equal(absence(true, "No instruction found", "Instruction", "text"), "Instruction not found in the inspected content (see coverage note)");
+	assert.equal(absence(true, "No instruction found", "Instruction", "svg"), "Instruction not found in the text Trace could read (see coverage note)");
+	assert.equal(absence(true, "No instruction found", "Instruction", "html"), 'Instruction not found in the text Trace could read (see <a href="#coverage">coverage note</a>)');
+	assert.equal(absence(true, "No instruction found", "Instruction", "text"), "Instruction not found in the text Trace could read (see coverage note)");
 	assert.equal(absence(false, "No instruction found", "Instruction", "svg"), "No instruction found");
 });
 

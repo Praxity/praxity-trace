@@ -121,7 +121,7 @@ function chart(view: AvailabilityView): string {
 			});
 		});
 	});
-	return `${legend([["avail-key", "Knowledge check"], ["avail-key look", "Worth a look"]])}<div class="scroll" tabindex="0" role="region" aria-label="Knowledge checks by where their instruction is"><svg width="${width}" height="${height}" role="img" aria-label="${view.checks.length} knowledge checks by lesson and by where the instruction they need is; the table view lists each check.">${out}</svg></div>`;
+	return `${legend([["avail-key", "Knowledge check"], ["avail-key look", "Something to look at"]])}<div class="scroll" tabindex="0" role="region" aria-label="Knowledge checks by where their instruction is"><svg width="${width}" height="${height}" role="img" aria-label="${view.checks.length} ${view.checks.length === 1 ? "knowledge check" : "knowledge checks"} by lesson and by where the instruction they need is. Table mode lists each check.">${out}</svg></div>`;
 }
 
 function table(view: AvailabilityView): string {
@@ -131,7 +131,7 @@ function table(view: AvailabilityView): string {
 				`<tr data-lesson="${check.lesson}"><th scope="row">${esc(check.question)}</th><td>${LOOK.has(check.available) ? `<strong>${availabilityLabel(check.available, view.partial)}</strong>` : availabilityLabel(check.available, view.partial)}${check.source && check.available === "behind-click" ? ` (${esc(check.source.type)})` : ""}</td><td class="num">${check.available === "same-page" ? "" : minutes(check.minutesBefore)}</td><td class="where">${check.source ? where(view.places, check.source.ref) : ""}</td><td class="where">${where(view.places, check.ref)}</td><td class="where">${wheres(view.places, check.instruction)}</td><td>${renderFeedback(check.feedback)}</td></tr>`,
 		)
 		.join("");
-	return `<div class="table-wrap" tabindex="0" role="region" aria-label="Where each knowledge check's instruction is"><table class="blocks availability-table"><caption class="sr">Where each knowledge check's instruction is</caption><thead><tr><th scope="col">Knowledge check</th><th scope="col">Instruction it needs</th><th scope="col" class="num two-line">Minutes<br>before</th><th scope="col">Instruction at</th><th scope="col">Check at</th><th scope="col">All instruction</th><th scope="col"><abbr class="defined" tabindex="0" title="Supplied feedback text, without a quality classification. Empty feedback means a supplied field contains no text; not supplied by the input means no feedback field was included.">Feedback after responding</abbr></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+	return `<div class="table-wrap" tabindex="0" role="region" aria-label="Where each knowledge check's instruction is"><table class="blocks availability-table"><caption class="sr">Where each knowledge check's instruction is</caption><thead><tr><th scope="col">Knowledge check</th><th scope="col">Instruction it needs</th><th scope="col" class="num">Minutes before</th><th scope="col">Instruction at</th><th scope="col">Check at</th><th scope="col">All instruction</th><th scope="col"><abbr class="defined" tabindex="0" title="The feedback text learners see after answering, shown as written. Trace does not judge its quality. Empty feedback: the check has a feedback field with no text. Feedback not available to Trace: Studio passed no feedback field.">Feedback after responding</abbr></th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 export function renderAvailability(view: AvailabilityView, positions = ""): string {
@@ -142,7 +142,7 @@ export function renderAvailability(view: AvailabilityView, positions = ""): stri
 		level: 3,
 		title: "Instruction for knowledge checks",
 		question: "Where is the instruction each knowledge check needs?",
-		lead: `<p class="rule">${look} of ${view.checks.length} checks fall in the orange instruction categories${pre ? `; ${pre} ${pre === 1 ? "is a pre-assessment" : "are pre-assessments"}` : ""}. Instruction links are generated interpretations.</p>${method("<p class=\"rule\">Pre-assessments have their own category. Otherwise, where several passages are linked, the first available category counts in this order: on the same page, on an earlier page, behind a click, glossary tooltip only, transcript only, narration only, then after the check. Ties use the latest passage in course order. No instruction found means the review linked none. Minutes before measures estimated course time between the instruction page and the check page.</p>")}`,
+		lead: `<p class="rule">${look} of ${view.checks.length} knowledge checks have their instruction in an orange category${pre ? `; ${pre} ${pre === 1 ? "is a pre-assessment" : "are pre-assessments"}` : ""}. The links between checks and instruction are interpretations.</p>${method("<p class=\"rule\">Pre-assessments have their own category. For other checks with several linked passages, the check takes the first category that applies, in this order:</p><ol class=\"rule\"><li>On the same page</li><li>On an earlier page</li><li>Behind a click</li><li>In a glossary tooltip only</li><li>In a transcript only</li><li>In narration only</li><li>Only after the check</li></ol><p class=\"rule\">Ties go to the latest passage in course order. No instruction found means the model linked no passage to the check. Minutes before is the estimated course time between the instruction page and the check page.</p>")}`,
 		controls: positions
 			? segmented("availability-view", "Chart shown", [
 					{ value: "where", label: "Where each check's instruction is", icon: "layout-rows", checked: true },
@@ -150,7 +150,7 @@ export function renderAvailability(view: AvailabilityView, positions = ""): stri
 				])
 			: "",
 		chart: positions
-			? `<div class="avail-mode" data-mode="where">${chart(view)}</div><div class="avail-mode" data-mode="positions"><p class="rule">One row per knowledge check, in course order. Circles right of a square are instruction that comes after the check.</p>${positions}</div>`
+			? `<div class="avail-mode" data-mode="where">${chart(view)}</div><div class="avail-mode" data-mode="positions"><p class="rule">One row per knowledge check, in course order. A circle to the right of a square is instruction that comes after the check.</p>${positions}</div>`
 			: chart(view),
 		table: table(view),
 	});

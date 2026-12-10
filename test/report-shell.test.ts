@@ -150,30 +150,30 @@ test("pace has one course-wide cumulative chart and running totals in its table"
 	const narratedCumulative = narrated.split('data-mode="cumulative"')[1]?.split('<div class="mode-table">')[0] ?? "";
 	assert.match(narratedCumulative, /class="cumulative-narration estimated"/);
 	assert.match(narratedCumulative, /class="cumulative-narration"/);
-	assert.match(cumulative, /Narration \(dashed where estimated from a script\)/);
+	assert.match(cumulative, /Narration, dashed where estimated from a script/);
 	assert.doesNotMatch(cumulative, /Narration audio/);
 	const perPage = html.split('data-mode="page"')[1]?.split('data-mode="cumulative"')[0] ?? "";
 	assert.match(perPage, /<text class="page-label"[^>]*>L2<\/text>/);
 	assert.match(html, /data-view="pace"/);
 	assert.match(html, /data-view="anatomy"/);
-	assert.match(html, /Cumulative<br>reading s/);
-	assert.match(html, /Cumulative<br>narration s/);
-	assert.match(html, new RegExp(`<td class="num" role="cell" data-label="Cumulative reading s">${totalReading}</td><td class="num" role="cell" data-label="Cumulative narration s">${totalNarration}</td></tr>`));
+	const paceHead = html.split('aria-label="Reading and narration time by page"')[1]?.split("</thead>")[0] ?? "";
+	assert.deepEqual([...paceHead.matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)].map((match) => match[1]!.replace(/<[^>]*>/g, "")), ["Page", "Where", "Words", "Reading (s)", "Narration (s)", "Narration estimated from script (s)", "Reading so far (s)", "Narration so far (s)"]);
+	assert.match(html, new RegExp(`<td class="num" role="cell" data-label="Reading so far \\(s\\)">${totalReading}</td><td class="num" role="cell" data-label="Narration so far \\(s\\)">${totalNarration}</td></tr>`));
 	const nextLesson = shape.lessons[1];
 	assert.ok(nextLesson?.pace[0]);
-	const paceTable = html.split('aria-label="Pace times by page"')[1] ?? "";
+	const paceTable = html.split('aria-label="Reading and narration time by page"')[1] ?? "";
 	const nextRow = paceTable.split(`data-page="2.${nextLesson.pace[0].number}"`)[1]?.split("</tr>")[0] ?? "";
 	const courseReading = Math.round(shape.lessons[0]!.pace.reduce((sum, page) => sum + page.readingSeconds, nextLesson.pace[0].readingSeconds));
 	const courseNarration = Math.round(shape.lessons[0]!.pace.reduce((sum, page) => sum + page.narrationSeconds, nextLesson.pace[0].narrationSeconds));
-	assert.match(nextRow, new RegExp(`<td class="num" role="cell" data-label="Cumulative reading s">${courseReading}</td><td class="num" role="cell" data-label="Cumulative narration s">${courseNarration}</td>`));
+	assert.match(nextRow, new RegExp(`<td class="num" role="cell" data-label="Reading so far \\(s\\)">${courseReading}</td><td class="num" role="cell" data-label="Narration so far \\(s\\)">${courseNarration}</td>`));
 });
 
 test("anatomy summary stays in both modes and explore blocks are not activities", () => {
 	const anatomyStart = html.indexOf('<div class="view" id="view-anatomy"');
-	const summary = html.indexOf('aria-label="Blocks, words and time by lesson"', anatomyStart);
+	const summary = html.indexOf('aria-label="Lesson totals"', anatomyStart);
 	const chartAt = html.indexOf('<div class="mode-chart">', anatomyStart);
 	assert.ok(summary > anatomyStart && summary < chartAt);
-	assert.match(html.slice(anatomyStart, chartAt), /Blocks, words and time by lesson/);
+	assert.match(html.slice(anatomyStart, chartAt), /Lesson totals/);
 	assert.match(html.slice(anatomyStart, chartAt), /<th scope="col" class="num" role="columnheader"><abbr class="defined" tabindex="0" title="Content the learner opens[^"]*">Explore<\/abbr><\/th>/);
 	assert.match(html.slice(chartAt), /<text class="lane"[^>]*>Explore<title>/);
 	const sample = parseCourse(JSON.stringify({

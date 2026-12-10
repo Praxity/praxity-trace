@@ -284,12 +284,12 @@ function show(el: Element, event?: PointerEvent) {
     const n = (count: number, one: string, many: string) => count + ' ' + (count === 1 ? one : many);
     const about = document.createElement('p');
     about.className = 'tip-about';
-    about.textContent = [page.partial ? (page.narrated ? 'Enabled narration script' : 'Enabled narration script not found in the inspected content') : (page.narrated ? 'Narrated' : 'No narration'), n(page.checks, 'known knowledge check', 'known knowledge checks'), n(page.activities, 'activity', 'activities'), ...(page.unknownResponses ? [n(page.unknownResponses, 'response with unknown correctness', 'responses with unknown correctness') + (page.partial ? ': correctness not found in the inspected content' : '')] : [])].join(', ');
+    about.textContent = [page.narrated ? 'Narrated' : page.partial ? 'No narration script found' : 'No narration', n(page.checks, 'known knowledge check', 'known knowledge checks'), n(page.activities, 'activity', 'activities'), ...(page.unknownResponses ? [n(page.unknownResponses, 'activity or check with an unknown answer', 'activities or checks with unknown answers')] : [])].join(', ');
     if (page.partial) {
       const coverage = document.createElement('a');
       coverage.href = '#coverage';
       coverage.textContent = 'coverage note';
-      about.append(' · ', coverage);
+      about.append(' (see ', coverage, ')');
     }
     tip.append(about);
     if (page.lines.length) {
@@ -411,7 +411,7 @@ document.querySelectorAll<HTMLTableElement>('.report-content .table-wrap > table
   const original = [...body.rows];
   const resets: Array<() => void> = [];
   heads.forEach((head, column) => {
-    const label = (head.textContent || '').trim();
+    const label = [...head.childNodes].map(node => node.nodeName === 'BR' ? ' ' : node.textContent).join('').replace(/\s+/g, ' ').trim();
     if (!label) return;
     const button = document.createElement('button');
     button.type = 'button';
@@ -439,7 +439,34 @@ document.addEventListener('change', event => { if (event.target instanceof Eleme
 const SCRIPT = inlineClient(reportClient);
 
 function sourceLabel(location: SourceLocation | null): string {
-	return location ? `${location.file}:${location.startLine}${location.endLine === location.startLine ? "" : `–${location.endLine}`}` : "source location unavailable";
+	return location ? `${location.file}:${location.startLine}${location.endLine === location.startLine ? "" : `–${location.endLine}`}` : "source line not known";
+}
+
+const MEDIA_STATUS: Record<NonNullable<TypedMedia["source"]>["availability"], string> = { present: "file present", missing: "file missing", remote: "remote, not read", blocked: "blocked, not read" };
+
+function coverageNote(report: Report): string {
+	const wpm = Math.round(report.speakingWpm);
+	const expanded = report.source.projectionVersion === 2;
+	const lead = expanded
+		? "Correct answers, scoring and media files come from the course source. Trace cannot read the text of some block types or tell how long audio and video play, so some counts are incomplete and times are estimates."
+		: "Studio gave Trace the text of some block types only, and no correct answers, scoring, media details or audio lengths. Some counts are incomplete and times are estimates.";
+	const limits = expanded
+		? [
+			"Blocks of unsupported types may hold more text or media. Trace does not count them, and reading and course time leave them out.",
+			"Correct answers and scoring come from the course and lesson files, with their defaults applied. Scoring set in Studio's workspace settings is not included. For open questions and unsupported question types, whether an answer is right stays unknown.",
+			"Trace knows each media file's source and whether the file is present. It does not read remote files or caption tracks, and course time leaves out audio and video playback.",
+			`Narration time is estimated from each script at ${wpm} words per minute. Recorded narration times listed below may be shorter than the audio, so Trace does not use them.`,
+			"Disabled narration scripts, and scripts not linked to a block or page, are not counted as narration.",
+			"Feedback, glossary definitions, alt text and transcripts are counted apart from on-screen text. Transcripts add no narration or playback time.",
+		]
+		: [
+			"Blocks of unsupported types may hold more text or media. Trace does not count them, and reading and course time leave them out.",
+			"Correct answers and scoring are unknown, so Trace does not sort assessments into activities and knowledge checks.",
+			"Media details and audio lengths are unknown, and course time leaves out media playback.",
+			`Narration time is estimated at ${wpm} words per minute from enabled scripts linked to a block or page. Disabled scripts and scripts not linked to any block or page are left out.`,
+			"Feedback is counted apart from on-screen text.",
+		];
+	return `<div id="coverage"><p class="rule"><strong>Coverage note.</strong> ${lead}</p>${method(`<ul class="rule">${limits.map(item => `<li>${esc(item)}</li>`).join("")}</ul>`, "What Trace could not read")}</div>`;
 }
 
 function expandedEvidence(report: Report): string {
@@ -448,12 +475,13 @@ function expandedEvidence(report: Report): string {
 	const groups = report.source.assessmentGroups ?? [];
 	const unlinked = report.source.unlinkedNarration ?? [];
 	const recorded = report.anatomy.flatMap((lesson, l) => lesson.pace.flatMap(page => (page.recordedNarration ?? []).map(item => ({ lesson: l + 1, page: page.number, ...item }))));
-	const status = (source: TypedMedia["source"]) => source ? `${source.availability}: ${source.uri}` : "unavailable source";
-	return `<details class="source-evidence"><summary>Media, assessment groups and unresolved narration</summary>
-<h2>Media inventory</h2>${media.length ? `<ul>${media.map(item => `<li><span data-page="${pageKey(item.lesson, item.page)}">${pageKey(item.lesson, item.page)}</span> · ${esc(item.kind)} · ${esc(status(item.source))} · <code>${esc(sourceLabel(item.location))}</code>${item.alt !== null ? `<br>Alternative: ${esc(item.alt)}` : ""}${item.description ? `<br>Description: ${esc(formattedText(item.description))}` : ""}${item.caption ? `<br>Caption: ${esc(formattedText(item.caption))}` : ""}${item.transcript ? `<br>Authored transcript: ${esc(formattedText(item.transcript))}` : ""}${item.captionTracks.length ? `<br>Caption tracks: ${item.captionTracks.map(track => esc(status(track.source))).join("; ")} (contents unavailable)` : ""}</li>`).join("")}</ul>` : `<p>No projected media references.</p>`}
-<h2>Assessment groups</h2>${groups.length ? `<ul>${groups.map(group => `<li><code>${esc(sourceLabel(group.location))}</code> · ${esc(group.mode)} · ${esc(group.aggregation)} · members ${group.memberRefs.map(ref => esc(ref)).join(", ") || "none"}${group.unresolvedMemberCount ? ` · ${group.unresolvedMemberCount} unresolved` : ""}. This is aggregation context, not an extra question.</li>`).join("")}</ul>` : `<p>No projected assessment groups.</p>`}
-<h2>Recorded narration endpoints</h2>${recorded.length ? `<ul>${recorded.map(item => `<li><span data-page="${pageKey(item.lesson, item.page)}">${pageKey(item.lesson, item.page)}</span> · <code>${esc(sourceLabel(item.location))}</code> · ${item.seconds} s sidecar-recorded endpoint; full-file duration and measurement unknown.</li>`).join("")}</ul>` : `<p>No resolved sidecar-recorded endpoints.</p>`}
-<h2>Unresolved narration</h2>${unlinked.length ? `<ul>${unlinked.map(item => `<li>L${item.lesson} · <code data-source-file="${esc(item.location?.file ?? "")}" data-source-line="${item.location?.startLine ?? ""}">${esc(sourceLabel(item.location))}</code> · saved anchor ${esc(JSON.stringify(item.unresolvedAnchor))}. ${item.value ? `Authored script: ${esc(item.value)}.` : "No authored script."} Audio ${esc(status(item.audio ?? null))}; ${item.duration ? `${item.duration.seconds} s sidecar-recorded endpoint, full-file duration unknown` : "duration unknown"}. No current block or page link; hearing is unconfirmed.</li>`).join("")}</ul>` : `<p>No unresolved narration.</p>`}</details>`;
+	const status = (source: TypedMedia["source"]) => source ? `${source.uri} (${MEDIA_STATUS[source.availability]})` : "no file given";
+	const anchor = (saved: TypedNarration["unresolvedAnchor"]) => [saved?.type ?? saved?.kind, saved?.label ? `“${saved.label}”` : null, saved?.page != null ? `page ${saved.page}` : null].filter(Boolean).join(", ");
+	return `<details class="source-evidence"><summary>Media files, assessment groups and narration recordings</summary>
+<h2>Media files</h2>${media.length ? `<ul>${media.map(item => `<li><span data-page="${pageKey(item.lesson, item.page)}">${pageKey(item.lesson, item.page)}</span> ${esc(item.kind)}: ${esc(status(item.source))}, <code>${esc(sourceLabel(item.location))}</code>${item.alt !== null ? `<br>Alt text: ${esc(item.alt)}` : ""}${item.description ? `<br>Description: ${esc(formattedText(item.description))}` : ""}${item.caption ? `<br>Caption: ${esc(formattedText(item.caption))}` : ""}${item.transcript ? `<br>Transcript: ${esc(formattedText(item.transcript))}` : ""}${item.captionTracks.length ? `<br>Caption tracks, not read: ${item.captionTracks.map(track => esc(status(track.source))).join("; ")}` : ""}</li>`).join("")}</ul>` : `<p>The course has no media files.</p>`}
+<h2>Assessment groups</h2>${groups.length ? `<p>A group sets how its questions are scored together. It is not a question itself.</p><ul>${groups.map(group => `<li><code>${esc(sourceLabel(group.location))}</code>, mode: ${esc(group.mode)}, ${group.aggregation === "mean-of-scored-member-percentages" ? "scored as the mean percentage of its scored questions" : esc(group.aggregation)}. Questions: ${group.memberRefs.map(ref => esc(ref)).join(", ") || "none"}${group.unresolvedMemberCount ? `, plus ${group.unresolvedMemberCount} not found` : ""}.</li>`).join("")}</ul>` : `<p>The course has no assessment groups.</p>`}
+<h2>Recorded narration times</h2>${recorded.length ? `<p>Studio stored these times when it matched narration audio to its script. A time may be shorter than the audio file, so Trace does not use it for narration time.</p><ul>${recorded.map(item => `<li><span data-page="${pageKey(item.lesson, item.page)}">${pageKey(item.lesson, item.page)}</span> <code>${esc(sourceLabel(item.location))}</code>: ${item.seconds} s recorded.</li>`).join("")}</ul>` : `<p>Studio stored no recorded narration times.</p>`}
+<h2>Narration not linked to a page</h2>${unlinked.length ? `<p>These scripts were attached to a block or page that is no longer in the course, so Trace cannot tell whether learners hear them. They are not counted as narration.</p><ul>${unlinked.map(item => `<li>L${item.lesson} <code data-source-file="${esc(item.location?.file ?? "")}" data-source-line="${item.location?.startLine ?? ""}">${esc(sourceLabel(item.location))}</code>, last attached to ${esc(anchor(item.unresolvedAnchor) || "an unknown block")}. ${item.value ? `Script: ${esc(item.value)}` : "No script."} Audio: ${esc(status(item.audio ?? null))}${item.duration ? `, ${item.duration.seconds} s recorded, may be shorter than the file` : ""}.</li>`).join("")}</ul>` : `<p>Every narration script is linked to a block or page.</p>`}</details>`;
 }
 
 export function renderHtml(report: Report): string {
@@ -474,8 +502,8 @@ export function renderHtml(report: Report): string {
 <div class="report-content">
 <div class="report-head">
 <h1>${esc(report.course.title)}</h1>
-${report.coverage ? `<div id="coverage"><p class="rule">${report.source.projectionVersion === 2 ? "Partial input: Studio identifies keyed and open responses, scoring settings, media references and asset status. Unsupported text and playback timing remain unavailable." : "Partial input: Studio supplies text for some block types only, and no correct answers, scoring, media details or audio durations, so related counts are incomplete or estimated."}</p>${method(`<p class="rule">${esc(report.coverage.limitations)}</p>`, "What is missing")}</div>` : ""}
-<p class="meta">${report.anatomy.length} ${report.anatomy.length === 1 ? "lesson" : "lessons"}, ${pages} ${pages === 1 ? "page" : "pages"}. Pages use lesson.page (3.9 means lesson 3, page 9).</p>
+${report.coverage ? coverageNote(report) : ""}
+<p class="meta">${report.anatomy.length} ${report.anatomy.length === 1 ? "lesson" : "lessons"}, ${pages} ${pages === 1 ? "page" : "pages"}. Page numbers read lesson.page: 3.9 is lesson 3, page 9.</p>
 <p class="meta">Read from Studio ${esc(report.source.studioVersion)}, course revision <code>${report.courseHash.slice(0, 12)}</code>.</p>
 <ol class="lesson-key">${report.anatomy.map((lesson, index) => `<li><span class="lesson-code">L${index + 1}</span>${esc(lessonTitle(index + 1, lesson.title))}</li>`).join("")}</ol>${report.source.projectionVersion === 2 ? `
 ${expandedEvidence(report)}` : ""}

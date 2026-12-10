@@ -37,7 +37,7 @@ function assertRenderedDifference(html: string) {
 	const visible = textOf(first);
 	assert.match(visible, /Listed: Understand/);
 	assert.match(visible, /Reviewer: Analyze/);
-	assert.match(visible, /generated/);
+	assert.match(visible, /interpretation/);
 	assert.match(visible, /paraphrase why requires examining causes of policy failure/);
 	assert.match(visible, /policy\.prax:10/);
 	for (const id of ["O2", "O3", "O4", "O5", "O6"]) {
@@ -49,7 +49,7 @@ function assertRenderedDifference(html: string) {
 	const differenceMarks = [...bloom.matchAll(/<(?:line|circle|rect|path)\b[^>]*class="[^"]*\bbloom-difference\b[^"]*"[^>]*>/g)].map(match => match[0]);
 	assert.ok(differenceMarks.length > 0, "Bloom chart marks the differing listed and reviewer levels");
 	assert.match(textOf(bloom), /O1 Reviewer: Analyze/);
-	assert.match(textOf(bloom), /generated/);
+	assert.match(textOf(bloom), /interpretation/);
 	assert.match(bloom, /data-page="1\.1"/);
 	assert.match(bloom, /policy\.prax:10/);
 	for (const id of ["O2", "O3", "O4", "O5", "O6"]) assert.doesNotMatch(textOf(bloom), new RegExp(`${id} Reviewer:`));

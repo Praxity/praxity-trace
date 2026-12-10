@@ -56,7 +56,7 @@ test("columns preserve source pointers, link colours, cycle labels, full names, 
 	assert.match(svg, /Concept 7 · cycle/);
 	assert.match(svg, /<title>A very long concept name &#60;with&#62; extra detail &#38; explanation/);
 	assert.match(svg, /A very long concept name &#60;w…<\/text>/);
-	assert.match(svg, /Builds on 4 steps/);
+	assert.match(svg, /4 steps of prerequisites/);
 	assert.doesNotMatch(svg, /NaN|Infinity|viewBox/);
 	assert.match(html, /class="scroll" tabindex="0" role="region" aria-label="Prerequisite links"/);
 	assert.match(html, /Builds on, in course order/);
@@ -97,12 +97,12 @@ test("implied links are omitted only from the chart, with every orange link reta
 		const implied = /<path[^>]*><title>Concept 3 builds on Concept 1/;
 		if (direction === "same page") {
 			assert.doesNotMatch(svg, implied);
-			assert.match(svg, /2 drawn prerequisite links of 3 total/);
+			assert.match(svg, /2 of 3 prerequisite links drawn/);
 		} else {
 			assert.match(svg, /<path class="dep-arc late"[^>]*><title>Concept 3 builds on Concept 1/);
 		}
 		assert.match(html, /<th scope="row" role="rowheader" data-label="Concept">Concept 3<\/th><td role="cell" data-label="Defined">[\s\S]*?<td role="cell" data-label="Builds on"><span class="dep">Concept 2<\/span>, <span class="dep(?: late)?">Concept 1/);
-		assert.match(html, /chart omits links implied by longer chains except orange links; the table retains every link/);
+		assert.match(html, /The chart leaves out a link when a longer chain already implies it, unless the link is orange\. Table mode keeps every link\./);
 	}
 });
 

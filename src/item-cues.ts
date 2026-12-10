@@ -113,13 +113,13 @@ export function keyedChoices(course: Course): { items: CueItem[]; excluded: Excl
 		const banks = bankGroups.length ? bankGroups.map(group => `group:${group}`) : [`lesson:${lessonNumber}`];
 		const bank = banks.length === 1 ? banks[0]! : `lesson:${lessonNumber}`;
 		const skip = (code: ExclusionCode, reason: string) => excluded.push({ ref, label, code, reason, bank, banks });
-		if (block.assessment?.selectionMode === "multiple" || block.data.selectionMode === "multiple" || response.selectionMode === "multiple" || block.data.multiple === true) { skip("multiple-select", "Multiple selection is outside the single-key probes"); continue; }
-		if (typed && (!block.assessment || block.assessment.correctness !== "keyed")) { skip("no-key-or-poll", "Assessment correctness unavailable or open; a missing key and an intentional poll cannot be distinguished"); continue; }
+		if (block.assessment?.selectionMode === "multiple" || block.data.selectionMode === "multiple" || response.selectionMode === "multiple" || block.data.multiple === true) { skip("multiple-select", "Multiple selection. Trace checks only items with one correct option."); continue; }
+		if (typed && (!block.assessment || block.assessment.correctness !== "keyed")) { skip("no-key-or-poll", "No option is marked correct, or the item is marked open. Trace can't tell a missing key from an intentional poll."); continue; }
 		const raw = typed ? block.assessment?.options : block.data.options ?? (Array.isArray(response.options) ? response.options.map(option => record(option) ? { text: option.label, correct: option.isCorrect } : option) : undefined);
-		if (!Array.isArray(raw) || raw.length < 2) { skip("insufficient-options", "Fewer than two known options"); continue; }
+		if (!Array.isArray(raw) || raw.length < 2) { skip("insufficient-options", "Fewer than two options."); continue; }
 		if (raw.some(option => !record(option) || typeof option.correct !== "boolean" || typeof option[typed ? "label" : "text"] !== "string")) throw new Error(`Invalid keyed choice ${ref}: options require text and boolean correctness`);
 		const options = raw as Array<Record<string, unknown>>, keys = options.flatMap((option, i) => option.correct === true ? [i] : []);
-		if (keys.length !== 1) { skip(keys.length === 0 ? "no-key-or-poll" : "key-count", `Expected one key, found ${keys.length}`); continue; }
+		if (keys.length !== 1) { skip(keys.length === 0 ? "no-key-or-poll" : "key-count", `Expected one key, found ${keys.length}.`); continue; }
 		const labels = texts.filter(text => text.role === "option");
 		if (typed && (labels.length !== options.length || labels.some((label, i) => label.value !== options[i]!.label))) throw new Error(`Invalid keyed choice ${ref}: option text projection does not match the key`);
 		const markup = [...stemTexts, ...labels].filter(text => text.format === "html").map(text => probeHtml(text.value)).find(detail => detail !== null);
@@ -130,8 +130,8 @@ export function keyedChoices(course: Course): { items: CueItem[]; excluded: Excl
 			const bracket = [stem, ...visible][bracketField]!.match(/[\[\]{}]/)![0];
 			skip("ineligible-stem", `${bracketField === 0 ? "The question" : `Option ${bracketField}`} still contains '${bracket}'. ${BRACKET_REMEDY}`); continue;
 		}
-		if (visible.some(label => !normal(label))) { skip("ineligible-stem", "An option has no comparable text"); continue; }
-		if (bankGroups.length > 1) { skip("overlapping-groups", "Choice belongs to overlapping assessment groups"); continue; }
+		if (visible.some(label => !normal(label))) { skip("ineligible-stem", "An option has no text Trace can compare."); continue; }
+		if (bankGroups.length > 1) { skip("overlapping-groups", "The item belongs to more than one assessment group."); continue; }
 		const shuffle = typed ? block.assessment?.shuffle : block.data.shuffle ?? response.shuffle;
 		items.push({ ref, label, stem, bank: banks[0]!, key: keys[0]!, options: visible,
 			shuffle: typeof shuffle === "boolean" ? shuffle : null,
@@ -142,7 +142,7 @@ export function keyedChoices(course: Course): { items: CueItem[]; excluded: Excl
 }
 
 export const CUES = {
-	convergence: { label: "The key shares the most words with the other options", fix: "Vary two elements so each value appears in two options. Keep balanced designs.", kind: "bank", english: true },
+	convergence: { label: "The key shares the most words with the other options", fix: "Build the options from two parts that each vary, so every part appears in two options, for example A with X, A with Y, B with X and B with Y. Keep designs that are already balanced.", kind: "bank", english: true },
 	"stem-echo": { label: "The key repeats words from the question", fix: "Share the question's terms across options or reword the key. Do not strip every repeated word from the key.", kind: "cue", english: true },
 	"distractor-absolutes": { label: "Absolute words appear only in distractors", fix: "Make the distractor wrong on its content. Keep absolute words in keys when they are true.", kind: "cue", english: true },
 	duplicate: { label: "Two options have the same text", fix: "Replace one of the duplicate options.", kind: "cue", english: false },
@@ -155,7 +155,7 @@ export type Cue = keyof typeof CUES;
 export const SPREAD_FIXES = {
 	length: "Spread key length ranks across the bank. Moving every key to one rank creates a new cue.",
 	position: "Turn on shuffle. If order must be fixed, spread keys across positions.",
-	consultation: "Compare this share across the bank. Write distractors that also consult the person but differ on the content; one consultation key is not a flaw.",
+	consultation: "One consulting key is not a flaw. If many keys are the only option that consults someone, write distractors that also consult but differ on the content.",
 };
 export const SOLVER_CUES = {
 	longest: { label: "Longest option", fix: SPREAD_FIXES.length },
@@ -168,7 +168,7 @@ export const SOLVER_CUES = {
 	"distractor-names-its-flaw": { label: "A distractor names its flaw", fix: CUES["distractor-qualifiers"].fix },
 	"absolute-in-others": { label: "Absolute words in other options", fix: CUES["distractor-absolutes"].fix },
 	other: { label: "Other cue", fix: "Read the solver's note and compare the options." },
-	guessed: { label: "Guessed", fix: "Read the pooled result; a guess on one item identifies no wording change." },
+	guessed: { label: "Guessed", fix: "Read the course total. A guess on one item points to no wording change." },
 } as const;
 export type SolverCue = keyof typeof SOLVER_CUES;
 export const MASKED_SOLVER_CUES = (Object.keys(SOLVER_CUES) as SolverCue[]).filter(cue => !["only-true-on-its-own", "textbook-wording"].includes(cue));
@@ -189,7 +189,7 @@ function cues(item: CueItem, english: boolean): CueFlag[] {
 	if (english) {
 		if (central.length === 1 && central[0] === item.key) add("convergence", CUES.convergence.label, central);
 		const stem = echoWords(item.stem), echo = item.options.map(option => overlap(stem, echoWords(option)));
-		if (echo[item.key]! >= Math.max(...wrong.map(i => echo[i]!)) + 2) add("stem-echo", "The key repeats at least two more question words than every distractor", [item.key]);
+		if (echo[item.key]! >= Math.max(...wrong.map(i => echo[i]!)) + 2) add("stem-echo", "The key repeats at least two more question words than any distractor", [item.key]);
 		const absolutes = item.options.map(option => tokens(option).filter(word => ABSOLUTES.has(word)));
 		if (!absolutes[item.key]!.length && wrong.some(i => absolutes[i]!.length)) add("distractor-absolutes", [...new Set(wrong.flatMap(i => absolutes[i]!))].sort().join(", "), wrong.filter(i => absolutes[i]!.length));
 		const qualifiers = item.options.map(option => /\b(?:only|just|merely)\b/i.test(option));
@@ -244,7 +244,7 @@ export function englishEvidence(text: string): { words: number; evidence: number
 	return { words: words.length, evidence, conflicts: markers.filter(word => FOREIGN_ONLY.has(word) || markers.length > 1 || evidence === 0) };
 }
 
-const HOLD_DETAIL = "Masked scoring is on hold: included lessons lack confirmed authored English language provenance in this inspect input. Add locale: en to course.yaml or lang: en per lesson. Use a Studio build with inspect language provenance and re-run praxity inspect. Stop and ask; do not compute masked tails by hand.";
+const HOLD_DETAIL = "The masked probe cannot run until the course confirms its lessons are in English. Add locale: en to course.yaml, or lang: en to each lesson. Then inspect the course again with a Studio version that reports lesson language, and run the probes again.";
 function maskedLanguage(course: Course, items: CueItem[]): MaskEligibility {
 	const index = indexCourse(course), unknown: string[] = [], foreign: string[] = [], legacyForeign: string[] = [];
 	for (const item of items) {
@@ -253,10 +253,10 @@ function maskedLanguage(course: Course, items: CueItem[]): MaskEligibility {
 		if (!record(language) || typeof language.value !== "string" || !["lesson", "course"].includes(language.source as string)) { unknown.push(item.ref); continue; }
 		if (!englishLocale(language.value)) { foreign.push(item.ref); continue; }
 		const evidence = englishEvidence([item.stem, ...item.options].join(" "));
-		if (evidence.conflicts.length) foreign.push(`${item.ref} (text conflict: ${evidence.conflicts.join(", ")}; ${evidence.evidence}/${evidence.words} English-discriminating tokens)`);
+		if (evidence.conflicts.length) foreign.push(`${item.ref} (words from another language: ${evidence.conflicts.join(", ")}; ${evidence.evidence} of ${evidence.words} words on the English list)`);
 	}
-	if (foreign.length) return { applies: false, reason: "language", detail: `Masked language conflict at ${foreign.join("; ")}.${unknown.length ? ` Unconfirmed: ${unknown.join(", ")}.` : ""} The bank and pooled course remain unverified. Stop and ask; do not compute masked tails by hand.` };
-	if (unknown.length || !items.length || course.schema !== "praxity-inspect/1" || course.projectionVersion !== 2) return { applies: false, reason: "language-unconfirmed", detail: HOLD_DETAIL + (legacyForeign.length ? ` Included lesson lang is not English at ${legacyForeign.join(", ")}.` : "") };
+	if (foreign.length) return { applies: false, reason: "language", detail: `The masked probe cannot run on the banks holding these items, which are in another language or contain its words: ${foreign.join("; ")}.${unknown.length ? ` Lesson language not confirmed as English for ${unknown.join(", ")}.` : ""} The course row has no masked score either.` };
+	if (unknown.length || !items.length || course.schema !== "praxity-inspect/1" || course.projectionVersion !== 2) return { applies: false, reason: "language-unconfirmed", detail: HOLD_DETAIL + (legacyForeign.length ? ` These items are in lessons whose language is not English: ${legacyForeign.join(", ")}.` : "") };
 	return { applies: true, status: "not run" };
 }
 
@@ -288,7 +288,7 @@ export function maskItem(item: CueItem, seed: number): { stem: string; options: 
 	const texts = [item.stem, ...item.options].map(text => text.normalize("NFC"));
 	const rawWords = texts.flatMap(text => text.match(WORDS) ?? []);
 	const words = [...new Set(rawWords.map(canonical))].sort();
-	if (words.some(word => !MASK_KEEP.has(word) && /\p{M}/u.test(word))) throw new MaskSpaceError(`Masked probe not applicable: a content word still has a combining mark after NFC at ${item.ref}. Guessing cues are unverified.`);
+	if (words.some(word => !MASK_KEEP.has(word) && /\p{M}/u.test(word))) throw new MaskSpaceError(`The masked probe cannot run on the bank holding ${item.ref}: a word there keeps a separate accent mark (a combining mark after NFC normalization) that Trace can't mask.`);
 	const acronymPlurals = new Set(rawWords.filter(word => /^[A-Z]+s$/.test(word)).map(canonical));
 	const split = (word: string) => word.endsWith("'s") ? [word.slice(0, -2), "'s"] : word.length > 2 && word.endsWith("s") && (acronymPlurals.has(word) || words.includes(word.slice(0, -1)) || PLURAL_BASES.has(word.slice(0, -1)) || !/(?:us|is|ss)$/.test(word)) ? [word.slice(0, -1), "s"] : [word, ""];
 	const initialisms = new Set(rawWords.filter(word => /^[A-Z]+(?:s|['\u2019]s)?$/.test(word) && !SPOKEN_ACRONYMS.has(canonical(word).replace(/(?:['\u2019]s|s)$/, ""))).map(word => split(canonical(word))[0]));
@@ -311,7 +311,7 @@ export function maskItem(item: CueItem, seed: number): { stem: string; options: 
 			const candidate = alphabets.map(alphabet => { const letter = alphabet[Number(index % BigInt(alphabet.length))]!; index /= BigInt(alphabet.length); return letter; }).join("");
 			if (vowelSound(candidate, initialism) === vowelFirst && [...suffixes].every(suffix => !used.has(candidate + suffix))) { replacement = candidate; break; }
 		}
-		if (replacement === undefined) throw new MaskSpaceError(`Masked probe not applicable: no unused same-length form for an item at ${item.ref}. Guessing cues are unverified.`);
+		if (replacement === undefined) throw new MaskSpaceError(`The masked probe cannot run on the bank holding ${item.ref}: Trace has no unused same-length form left to replace one of its words.`);
 		for (const suffix of suffixes) { dictionary.set(base + suffix, replacement + suffix); used.add(replacement + suffix); }
 	}
 	const digits = Array.from({ length: 10 }, (_, i) => String(i)).sort((a, b) => createHash("sha256").update(`${seed}\0${item.ref}\0digit\0${a}`).digest("hex").localeCompare(createHash("sha256").update(`${seed}\0${item.ref}\0digit\0${b}`).digest("hex")));
@@ -360,7 +360,7 @@ export async function prepareItemCues(course: Course, directory: string, seed = 
 			...(probe === "cover-the-options" ? { stem: item.stem } : probe === "masked" ? { stem: plan.forms.get(item.ref)!.stem, options: operator.optionOrder[item.ref]!.map(i => plan.forms.get(item.ref)!.options[i]!) } : { options: operator.optionOrder[item.ref]!.map(i => item.options[i]!) }) }));
 		await writeFile(join(path, "items.json"), `${JSON.stringify(rows, null, 2)}\n`);
 		if (probe === "masked" && !plan.runnable.length && !masked.applies) {
-			await writeFile(join(path, "prompt.md"), `# Masked probe on hold\n\n${COURSE_TEXT_RULE}\n\n${masked.detail} No masked solver work is available.\n\nThe operator copies this status into answer.json: ${JSON.stringify({ bundleId, probe, ...masked })}.\n`);
+			await writeFile(join(path, "prompt.md"), `# Masked probe on hold\n\n${COURSE_TEXT_RULE}\n\n${masked.detail} No masked solver work is available. Stop and ask; do not compute masked tails by hand.\n\nThe operator copies this status into answer.json: ${JSON.stringify({ bundleId, probe, ...masked })}.\n`);
 			continue;
 		}
 		const instructions = probe === "masked" ? "Pick the most likely correct option from wording cues in the masked stem and options, without subject knowledge. Echo applies: true in your answer."

@@ -96,7 +96,7 @@ export function traceView(
 			firsts.set(column, [...(firsts.get(column) ?? []), concept.name]);
 		}
 		rows.push({
-			label: "New concepts defined (sized by volume)",
+			label: "New concepts (dot size shows how many)",
 			group: "Concepts",
 			depth: 0,
 			marks: [...firsts].map(([column, names]) => ({ column, symbol: "concept", size: names.length, note: names.join(", ") })),
@@ -224,7 +224,7 @@ function traceSvg(view: TraceView, maxCell = 12): string {
 			return `<line class="page" x1="${x0}" x2="${x0}" y1="${top - 8}" y2="${height}"/><text class="page-label" x="${x0 + 3}" y="14">L${view.columns[lesson.start]?.lesson ?? ""}<title>${esc(lesson.title)}</title></text>`;
 		})
 		.join("");
-	return `<div class="scroll" tabindex="0" role="region" aria-label="Course trace grid"><svg width="${LABEL + view.columns.length * cell + 12}" height="${height}" role="img" aria-label="Course trace across ${view.columns.length} pages and ${view.rows.length} rows; use Table mode for all values.">${lessons}${body}</svg></div>`;
+	return `<div class="scroll" tabindex="0" role="region" aria-label="Course trace grid"><svg width="${LABEL + view.columns.length * cell + 12}" height="${height}" role="img" aria-label="Course trace across ${view.columns.length} pages and ${view.rows.length} rows. Table mode has every value.">${lessons}${body}</svg></div>`;
 }
 
 export function renderTrace(view: TraceView): string {
@@ -243,7 +243,7 @@ export function renderTrace(view: TraceView): string {
 	const lessonNumbers = [...new Set(view.columns.map((column) => column.lesson))];
 	const chart = `${items.length ? legend(items) : ""}${lessonVariants(lessonNumbers, (lesson) => (lesson === null ? traceSvg(view) : traceSvg(lessonTrace(view, lesson), 24)))}`;
 	return `<section aria-labelledby="trace">
-${viewBlock({ id: "trace", level: 2, headingId: "trace", title: "Course trace", question: "Where is each objective stated, taught, practised and checked?", lead: `<p class="rule">Where a page has several marks for one objective group, the chart shows one, in this order: knowledge check, activity, instruction, objective stated.</p>${method(`<p class="rule">Each column is one page. Introduction is each lesson's first page and pages with objectives or orientation; Review and summary covers review, reflection and summary pages; Practice is any page with a knowledge check or activity. An indented objective group builds toward the group above it. The table lists every objective link, each group's members and where they are stated. Groups and their links are interpretations from the alignment review. Comment on a group to split it.</p>`)}`, chart, table: `${table}${objectiveTable}` })}
+${viewBlock({ id: "trace", level: 2, headingId: "trace", title: "Course trace", question: "Where is each objective stated, taught, practised and checked?", lead: `${groups.length ? `<p class="rule">Where one page has several marks for an objective group, the chart shows the first of: knowledge check, activity, instruction, objective stated.</p>` : ""}${method(`<p class="rule">Each column is one page. The Course rows mark each page's role:</p><ul class="rule"><li>Introduction: each lesson's first page, and pages that state objectives or orient learners.</li><li>Review and summary: review, reflection and summary pages.</li><li>Practice: pages with a knowledge check or activity.</li></ul>${groups.length ? `<p class="rule">A model grouped the objectives and linked them to instruction, activities and checks, so groups and links are interpretations. An indented group builds toward the group above it. To ask for a group to be split, comment on it.</p><p class="rule">The table lists every objective link, each group's members and where each objective is stated.</p>` : ""}`)}`, chart, table: `${table}${objectiveTable}` })}
 </section>`;
 }
 

@@ -166,7 +166,7 @@ test("an objective the verb list cannot place takes the generated level, marked 
 	assert.equal(explained?.bloomSource, "verb");
 	assert.equal(explained?.bloomDiffers, true);
 	const html = renderAlignment(view);
-	assert.match(html, /Create <abbr class="defined level-source"[^>]*>generated<\/abbr>/);
+	assert.match(html, /Create <abbr class="defined level-source"[^>]*>interpretation<\/abbr>/);
 	assert.match(html, /Listed: Understand/);
 	assert.match(html, /Reviewer: Apply/);
 });
@@ -231,7 +231,7 @@ test("a check's most available instruction decides where it is when the check co
 	const view = availabilityView(course, alignmentView(course, answer), anatomy(course).lessons);
 	assert.deepEqual(view.checks.map((item) => item.available), ["earlier-page", "behind-click", "narration", "after", "none", "pre"]);
 	assert.equal(view.checks[3]?.minutesBefore, null);
-	assert.match(renderAvailability(view), /4 of 6 checks fall in the orange instruction categories; 1 is a pre-assessment/);
+	assert.match(renderAvailability(view), /4 of 6 knowledge checks have their instruction in an orange category; 1 is a pre-assessment/);
 });
 
 test("views nested in a section follow its heading in the page and in the contents rail", async () => {
