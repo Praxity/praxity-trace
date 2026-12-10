@@ -145,7 +145,10 @@ test("partial absence claims point to coverage while complete inputs retain thei
 		assert.match(taskHtml, partial ? /A supported task type for this page was not found in the text Trace could read/ : /No supported task type was assigned to this page/);
 		const shape = anatomy(course);
 		const anatomyHtml = renderAnatomy({ anatomy: shape.lessons, rhythm: { withoutAction: [], textOnly: [], generatedBy: null }, speakingWpm: shape.speakingWpm });
-		if (partial && shape.lessons.some(lesson => lesson.marks.some(mark => mark.knowledgeCheck === null))) assert.match(anatomyHtml, /right answer unknown \(see <a href="#coverage">coverage note<\/a>\)/);
+		assert.match(anatomyHtml, /<p class="rhythm-title">Stretches of four or more pages without/);
+		assert.match(anatomyHtml, /<p class="rhythm-title">Runs of four or more text-only pages<\/p><p class="rule">None in any lesson\.<\/p>/);
+		assert.doesNotMatch(anatomyHtml, /Longest (stretches|runs)/);
+		if (partial && shape.lessons.some(lesson => lesson.marks.some(mark => mark.knowledgeCheck === null))) assert.match(anatomyHtml, /\(Trace can't tell which; see <a href="#coverage">coverage note<\/a>\)/);
 	}
 	const { course } = taskFixture("awareness");
 	assert.match(renderTasks(tasksView(course, { model: "fixture", annotations: [] })), /not found in the text Trace could read/);

@@ -87,8 +87,8 @@ test("media status, recorded endpoints and unresolved sidecar source reach the r
 	assert.equal(report.source.unlinkedNarration[0].location.file, "narration.yaml");
 	assert.match(html, /\/assets\/missing.mp4 \(file missing\)/);
 	assert.match(html, /narration.yaml:6–14/);
-	assert.match(html, /1 s recorded, may be shorter than the file/);
-	assert.match(html, /Scored; exact/);
+	assert.match(html, /matched to its script up to 1 s, not the file length/);
+	assert.match(html, /Scored, all or nothing/);
 	assert.doesNotMatch(html, /no correct answers, scoring, media details/);
 	assert.match(courseText(course), /Unresolved narration in L1 \(not linked or confirmed spoken\)/);
 	const bundle = join(dir, "alignment");

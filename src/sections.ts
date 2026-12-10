@@ -75,7 +75,7 @@ export const SECTIONS: Section[] = [
 	{
 		views: [{ id: "emphasis", present: always }, { id: "visuals", present: (report) => Boolean(report.visuals) }],
 		render: (report) =>
-			section("presentation", "Presentation", "What does the course emphasise, and where could a diagram carry the text?", () => `${renderEmphasis(report.emphasis)}\n${report.visuals ? renderVisuals(report.visuals) : ""}`),
+			section("presentation", "Presentation", report.visuals ? "What does the course emphasise, and where could a diagram carry the text?" : "What does the course emphasise?", () => `${renderEmphasis(report.emphasis)}\n${report.visuals ? renderVisuals(report.visuals) : ""}`),
 	},
 ];
 

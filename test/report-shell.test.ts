@@ -140,7 +140,7 @@ test("pace has one course-wide cumulative chart and running totals in its table"
 	const wholeCourse = cumulative.split('data-lesson="all">')[1]?.split('<div class="lesson-variant"')[0] ?? "";
 	assert.equal((wholeCourse.match(/<svg /g) ?? []).length, 1);
 	assert.match(cumulative, /class="lesson-variant" data-lesson="2" hidden/);
-	assert.match(cumulative, /class="axis-label"[^>]*>minutes<\/text>/);
+	assert.match(cumulative, /class="axis-label"[^>]*>minutes so far<\/text>/);
 	assert.match(cumulative, /L2<\/text>/);
 	const narrated = renderHtml({ ...report, anatomy: report.anatomy.map((lesson, lessonIndex) => ({ ...lesson, pace: lesson.pace.map((page, pageIndex) => ({
 		...page,
@@ -157,7 +157,7 @@ test("pace has one course-wide cumulative chart and running totals in its table"
 	assert.match(html, /data-view="pace"/);
 	assert.match(html, /data-view="anatomy"/);
 	const paceHead = html.split('aria-label="Reading and narration time by page"')[1]?.split("</thead>")[0] ?? "";
-	assert.deepEqual([...paceHead.matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)].map((match) => match[1]!.replace(/<[^>]*>/g, "")), ["Page", "Where", "Words", "Reading (s)", "Narration (s)", "Narration estimated from script (s)", "Reading so far (s)", "Narration so far (s)"]);
+	assert.deepEqual([...paceHead.matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)].map((match) => match[1]!.replace(/<[^>]*>/g, "")), ["Page", "Where", "Words", "Reading (s)", "Narration total (s)", "Part of narration estimated from script (s)", "Reading so far (s)", "Narration so far (s)"]);
 	assert.match(html, new RegExp(`<td class="num" role="cell" data-label="Reading so far \\(s\\)">${totalReading}</td><td class="num" role="cell" data-label="Narration so far \\(s\\)">${totalNarration}</td></tr>`));
 	const nextLesson = shape.lessons[1];
 	assert.ok(nextLesson?.pace[0]);
@@ -170,7 +170,7 @@ test("pace has one course-wide cumulative chart and running totals in its table"
 
 test("anatomy summary stays in both modes and explore blocks are not activities", () => {
 	const anatomyStart = html.indexOf('<div class="view" id="view-anatomy"');
-	const summary = html.indexOf('aria-label="Lesson totals"', anatomyStart);
+	const summary = html.indexOf('aria-label="Lesson totals, with blocks by what learners do"', anatomyStart);
 	const chartAt = html.indexOf('<div class="mode-chart">', anatomyStart);
 	assert.ok(summary > anatomyStart && summary < chartAt);
 	assert.match(html.slice(anatomyStart, chartAt), /Lesson totals/);
@@ -308,6 +308,44 @@ test("emphasis colours do not share the segmented-control class", () => {
 	const bars = renderEmphasis(emphasisView(synthetic)).match(/<table class="emphasis-bars"[\s\S]*?<\/table>/)?.[0] ?? "";
 	assert.match(bars, /class="emphasis-segment k-/);
 	assert.doesNotMatch(bars, /class="seg\b/);
+});
+
+test("emphasis tables add an All phrases column only when more than one kind of emphasis is used", () => {
+	const withBlock = (content: string) => {
+		const synthetic = structuredClone(course);
+		synthetic.lessons[0]!.pages[0]!.blocks.push({ id: "emphasis-kinds", type: "text", line: 1, data: { content } });
+		return renderEmphasis(emphasisView(synthetic)).match(/<table class="blocks"[\s\S]*?<\/thead>/)?.[0] ?? "";
+	};
+	const bold = withBlock("<strong>Bold</strong> text");
+	assert.match(bold, />Bold phrases<\/th>/);
+	assert.doesNotMatch(bold, /All phrases/);
+	assert.match(bold, />Emphasised words<\/th>/);
+	assert.match(withBlock("<strong>Bold</strong> <em>Italic</em>"), />Bold phrases<\/th><th[^>]*>Italic phrases<\/th><th[^>]*>All phrases<\/th>/);
+});
+
+test("without model reviews, views say what is empty and why, and questions promise only what the report holds", async () => {
+	const { alignmentView } = await import("../src/alignment-view.ts");
+	const { conceptsView } = await import("../src/concepts-view.ts");
+	const { visualsView } = await import("../src/visuals.ts");
+	const { locateBlocks } = await import("../src/places.ts");
+	assert.match(html, /<p class="rule">The New concepts, Objectives stated, Instruction, Activities and Knowledge checks columns are empty because this report has no concepts review and no objective groups from an alignment review\. Your AI assistant can run these model reviews with Trace\.<\/p>/);
+	assert.match(html, /<p class="view-question">Which pages introduce lessons, give practice and review\?<\/p>/);
+	assert.match(html, /<p class="view-question">What does the course emphasise\?<\/p>/);
+	assert.match(html, /data-label="Glossary tooltip">No<\/td>/);
+	const refs = [1, 2, 3].map((lesson) => locateBlocks(course).find((block) => block.lessonNumber === lesson)!.ref);
+	const alignment = alignmentView(course, {
+		model: "synthetic", objectives: refs.map((ref, i) => ({ id: `O${i}`, text: `Explain idea ${i}`, ref, parent: null, fink: [] })),
+		checks: [{ ref: refs[2]!, purpose: "knowledge", pre: false, objectives: ["O0"], support: [] }],
+		overlaps: [], interpretation: [],
+	});
+	const concepts = conceptsView(course, { model: "synthetic", concepts: refs.map((ref, i) => ({ id: `C${i}`, name: `Idea ${i}`, prerequisites: [], occurrences: [{ ref, role: "defined" }] })), interpretation: [] });
+	const visuals = visualsView(course, { model: "synthetic", opportunities: [{ ref: refs[0]!, channel: "screen", span: "Step one then step two", structure: "sequence", elements: ["One", "Two"], form: "Diagram", note: "Keep the order" }], interpretation: [] }, shape.lessons);
+	const conceptsOnly = renderHtml(buildReport(course.course, { schema: course.schema, studioVersion: course.studioVersion }, courseHash(course), shape, traceView(course, shape.lessons, { concepts }), languageView(course), emphasisView(course)));
+	assert.match(conceptsOnly, /<p class="rule">The Objectives stated, Instruction, Activities and Knowledge checks columns are empty because this report has no objective groups from an alignment review\./);
+	const reviewed = renderHtml({ ...buildReport(course.course, { schema: course.schema, studioVersion: course.studioVersion }, courseHash(course), shape, traceView(course, shape.lessons, { alignment, concepts }), languageView(course), emphasisView(course, concepts, alignment)), alignment, concepts, visuals });
+	assert.doesNotMatch(reviewed, /columns? (are|is) empty because this report has/);
+	assert.match(reviewed, /<p class="view-question">Where is each objective stated, taught, practised and checked\?<\/p>/);
+	assert.match(reviewed, /<p class="view-question">What does the course emphasise, and where could a diagram carry the text\?<\/p>/);
 });
 
 test("every view's data rows and list items carry explicit lesson information", async () => {

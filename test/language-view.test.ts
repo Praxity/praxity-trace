@@ -93,8 +93,8 @@ test("word familiarity keeps Zipf values and frequency thresholds inside method 
 	assert.doesNotMatch(outsideMethods, /Zipf|per million|in a million/);
 	assert.match(outsideMethods, /Uncommon per 1,000 words/);
 	assert.match(outsideMethods, /Rare per 1,000 words/);
-	assert.match(html, /Uncommon: Zipf 3 to below 4/);
-	assert.match(html, /Rare: below Zipf 3/);
+	assert.match(html, /Uncommon: one to fewer than ten uses per million words \(Zipf 3 to below 4\)/);
+	assert.match(html, /Rare: fewer than one use per million words \(below Zipf 3\)/);
 	assert.ok(view.vocabulary?.rare.some((word) => typeof word.zipf === "number" || word.zipf === null));
 });
 
@@ -315,7 +315,7 @@ test("courses without transcript text keep two channels and the earlier wording"
 		'aria-label="Sentence lengths in words for each lesson, on screen and in narration."',
 		'height="108"',
 		"How long are the sentences, on screen and in narration?",
-		"sentences (dot area)",
+		"</svg> by dot area</span>",
 	]) assert.ok(html.includes(text), text);
 	assert.doesNotMatch(html, /<rect class="sentence/);
 	assert.equal(lessonRows(html, "Sentences by length", 1).length, 2);
@@ -389,7 +389,7 @@ test("Lantern Marsh transcript rows appear in every language table and in the se
 		"3.9.n2 the second narration sentence and 3.9.t2 the second transcript sentence. Each list holds the lesson's on-screen, narration and transcript sentences together, so its count is the total of the lesson's rows.",
 		"on screen, in tooltips, in narration and in transcripts.",
 		"How long are the sentences, on screen, in narration and in transcripts?",
-		"sentences (mark area)",
+		"</svg> by mark area</span>",
 	]) assert.ok(rendered.includes(text), text);
 	assert.doesNotMatch(rendered, /on screen and in narration\?|dot area/);
 });

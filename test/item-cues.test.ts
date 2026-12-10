@@ -9,6 +9,7 @@ import { parseFragment, type DefaultTreeAdapterTypes } from "parse5";
 import { parseCourse, courseHash } from "../src/inspect.ts";
 import { binomialTail, englishEvidence, maskItem, MaskSpaceError, CUES, itemCuesView, keyedChoices, parseItemCues as readItemCues, prepareItemCues, probeOrder, PROMPT_VERSION } from "../src/item-cues.ts";
 import { renderItemCues } from "../src/item-cues-view.ts";
+import { itemCueGuides } from "../src/guides.ts";
 import { readHtmlCourse } from "../src/html.ts";
 
 const balanced = ["Red square", "Red circle", "Blue square", "Blue circle"];
@@ -31,7 +32,7 @@ function fixture() {
 	return { ok: true, schema: "praxity-inspect/1", projectionVersion: 2, studioVersion: "synthetic", revision: "a".repeat(64), course: { title: "Synthetic cue banks", locale: "en" }, lessons: [lesson("leaking", [...planted]), lesson("clean", [{ options: balanced }])] };
 }
 const load = () => parseCourse(JSON.stringify(fixture()));
-const HOLD_DETAIL = "The masked probe cannot run until the course confirms its lessons are in English. Add locale: en to course.yaml, or lang: en to each lesson. Then inspect the course again with a Studio version that reports lesson language, and run the probes again.";
+const HOLD_DETAIL = "The masked probe cannot run until the course confirms its lessons are in English. Set the course language to English (locale: en in course.yaml) or the language of each lesson (lang: en in the lesson). Then ask your AI assistant to inspect the course again with a Studio version that reports lesson language, and to run the probes again.";
 const HELD = { applies: false as const, reason: "language-unconfirmed" as const, detail: HOLD_DETAIL };
 function probeMetadata(course: ReturnType<typeof load>) {
 	return { bundleId: "synthetic-bundle", seed: 0, optionOrder: Object.fromEntries(keyedChoices(course).items.map(item => [item.ref, probeOrder(item, 0)])),
@@ -574,8 +575,8 @@ test("pooled course scores sum lesson results with exact upper and lower tails",
 	const html = renderItemCues(view);
 	assert.match(html.match(/<tbody[^>]*>([\s\S]*?)<\/tbody>/)![1]!, /^<tr[^>]*><th[^>]*>Course<\/th>/);
 	assert.ok(html.indexOf("Course</th>") < html.indexOf("L1 · leaking</th>"));
-	assert.match(html, /Too few items to compare with guessing/);
-	assert.doesNotMatch(html, /p = \d[^<]*e-/);
+	assert.match(html, /Too few items to show fewer right than guessing/);
+	assert.doesNotMatch(html, /\de-\d+%/);
 	for (const response of answer.choicesOnly.answers) {
 		const item = keyedChoices(course).items.find(item => item.ref === response.ref)!;
 		response.choice = probeOrder(item).indexOf((item.key + 1) % item.options.length) + 1;
@@ -588,7 +589,7 @@ test("pooled course scores sum lesson results with exact upper and lower tails",
 });
 
 test("summary tail headers keep meaningful sort names without YAML quoting", () => {
-	const tree = parseFragment(renderItemCues(itemCuesView(load())));
+	const tree = parseFragment(renderItemCues(itemCuesView(load(), parseItemCues(JSON.stringify(payload()), load()))));
 	const headers: string[] = [];
 	const text = (node: DefaultTreeAdapterTypes.Node): string => "value" in node ? node.value : "childNodes" in node ? node.childNodes.map(text).join("") : "";
 	const walk = (node: DefaultTreeAdapterTypes.Node) => {
@@ -596,8 +597,8 @@ test("summary tail headers keep meaningful sort names without YAML quoting", () 
 		if ("childNodes" in node) node.childNodes.forEach(walk);
 	};
 	walk(tree);
-	assert.ok(headers.includes("Choices-only chance of this many or more by guessing"));
-	assert.ok(headers.includes("Choices-only chance of this few or fewer"));
+	assert.ok(headers.includes("Choices-only chance of this many or more right by guessing"));
+	assert.ok(headers.includes("Choices-only chance of this few or fewer right by guessing"));
 	assert.ok(headers.every(header => !header.includes(": ")), "Sort names must not require quoted YAML scalars");
 });
 
@@ -873,8 +874,8 @@ test("writing checks, general qualifiers and structured solver causes have separ
 	for (const word of ["None", "Every", "Completely", "Absolutely", "Entirely"]) assert.equal(itemCuesView(parseCourse(JSON.stringify(replaceOptions(fixture(), ["Red", `${word} blue`, "Green", "Violet"])))).banks[1]!.cueCounts["distractor-absolutes"], 1);
 	for (const cue of Object.values(CUES)) assert.ok(cue.fix.length > 15);
 	const html = renderItemCues(view);
-	assert.match(html, /Spread key length ranks across the bank/); assert.doesNotMatch(html, /make the key shorter/i);
-	assert.match(html, /Item-writing checks, not evidence/); assert.match(html, /<ul><li[^>]*>/);
+	assert.doesNotMatch(html, /make the key shorter/i);
+	assert.match(html, /Option wording to review, not a cue to the key/); assert.match(html, /<ul><li[^>]*>/);
 	assert.match(html, /Chosen option/); assert.match(html, /Red square/);
 	assert.match(renderItemCues(itemCuesView(load())), /Probes not run/);
 	assert.match(renderItemCues(itemCuesView(load())), /a bank can pass them all and still give away its keys/);
@@ -935,8 +936,8 @@ test("tiny probabilities below the exponent boundary render as escaped readable 
 	const view = itemCuesView(course, answer), html = renderItemCues(view);
 	assert.equal(view.course.choicesOnly!.p, 1 / 4 ** 32);
 	assert.match(view.course.choicesOnly!.p.toPrecision(4), /e-/);
-	assert.match(html, /p (?:&lt;|&#60;) 0\.001/);
-	assert.doesNotMatch(html, /p <|p = \d+(?:\.\d+)?e-/);
+	assert.match(html, /Chance of this many or more right by guessing: under 0\.1%/);
+	assert.doesNotMatch(html, /p <|\de-\d+%/);
 });
 
 test("questions on one page have distinct visible labels and source lines in every item table", () => {
@@ -990,7 +991,8 @@ test("small-bank limits are evaluated separately for high and low tails", () => 
 	assert.equal(view.banks[1]!.choicesOnly!.tooFewItems, true);
 	assert.equal(view.banks[1]!.choicesOnly!.tooFewItemsLow, true);
 	const html = renderItemCues(view);
-	assert.match(html, /Chance of this few or fewer: Too few items to compare with guessing/);
+	assert.match(html, /Chance of this few or fewer right by guessing: Too few items to show fewer right than guessing/);
+	assert.match(html, /Chance of this many or more right by guessing: Too few items to show more right than guessing/);
 	assert.match(html, /If any bank can(?:&#39;|')t run, the course row has no masked score/);
 });
 
@@ -998,7 +1000,7 @@ test("absent bank patterns do not prescribe changes and spreads use separate tab
 	const raw = fixture(); raw.lessons = [raw.lessons[1]!];
 	const row = raw.lessons[0]!.pages[0]!.blocks[0]!; row.assessment.options.forEach((option, i) => { option.correct = i === 2; });
 	const html = renderItemCues(itemCuesView(parseCourse(JSON.stringify(raw))));
-	assert.match(html, /Keys share no more words than guessing would explain/);
+	assert.match(html, /Too few items for this comparison to show a pattern/);
 	assert.doesNotMatch(html, /the key is the only option that asks or consults someone|The key alone shares the most words/);
 	assert.doesNotMatch(html, /Build the options from two parts|write distractors that also consult/);
 	assert.match(html, /the key is the longest option, or tied for longest, in 1;/); assert.doesNotMatch(html, /\b1 items\b|\b1 keys\b|\?\./);
@@ -1258,7 +1260,7 @@ test("ordinary Studio inline formatting stays eligible without attributes that c
 test("report setup commands appear only on course rows and the skill reads the manifest version", async () => {
 	const html = renderItemCues(itemCuesView(load()));
 	assert.doesNotMatch(html, /0 items left out|with schema 1 inspect JSON, projection 2/);
-	assert.equal((html.match(/Ask your AI assistant to run the item-cue probes\./g) ?? []).length, 2, "One course instruction per display mode, never repeated per bank");
+	assert.equal((html.match(/Ask your AI assistant to run the item-cue probes\./g) ?? []).length, 1, "One course instruction under the results table, never repeated per bank or display mode");
 	assert.doesNotMatch(html, /praxity inspect|praxity-trace prepare/);
 	const skill = await readFile(resolve("skill/SKILL.md"), "utf8");
 	assert.match(skill, /Copy `view`, `promptVersion`, `courseHash` and `bundleId` from the bundle manifest/);
@@ -1657,4 +1659,72 @@ test("activated masked probes omit and reject subject-knowledge cue codes", asyn
 	const maskedTables = tables.filter(row => row.caption.includes("Masked probe"));
 	assert.ok(maskedTables.length > 0);
 	for (const table of maskedTables) assert.doesNotMatch(table.text, /Only option true on its own|Textbook wording/);
+});
+
+function repeated(options: readonly string[], count: number, shuffle?: boolean) {
+	const raw = replaceOptions(fixture(), [...options]);
+	raw.lessons = [raw.lessons[1]!];
+	raw.lessons[0]!.pages[0]!.blocks = Array.from({ length: count }, (_, i) => { const b = structuredClone(raw.lessons[0]!.pages[0]!.blocks[0]!); b.ref = `copy-${i}`; b.texts.forEach((t, j) => { t.ref = `copy-${i}/text-${j}`; }); return b; });
+	const course = parseCourse(JSON.stringify(raw));
+	if (shuffle !== undefined) for (const block of course.lessons[0]!.pages[0]!.blocks) block.assessment!.shuffle = shuffle;
+	return course;
+}
+const bankParagraphs = (html: string) => [...html.matchAll(/<h4>Key wording across the (?:course|bank)<\/h4><p>([\s\S]*?)<\/p>/g)].map(match => match[1]!);
+
+test("shared-word advice needs a result above guessing, and no pattern is not called proof of absence", () => {
+	const flagged = itemCuesView(load());
+	assert.ok(flagged.banks[0]!.items.some(item => item.flags.some(flag => flag.cue === "convergence")));
+	assert.ok(flagged.banks[0]!.convergence!.p >= 0.05);
+	const html = renderItemCues(flagged);
+	for (const paragraph of bankParagraphs(html)) assert.doesNotMatch(paragraph, /Build the options from two parts/);
+	assert.match(html, /<li[^>]*>The key shares the most words with the other options\. Option 1\. Build the options from two parts/);
+	const leaking = renderItemCues(itemCuesView(repeated(planted[0].options, 20)));
+	for (const paragraph of bankParagraphs(leaking)) assert.match(paragraph, /That is more than guessing explains\. Build the options from two parts/);
+	assert.doesNotMatch(leaking.slice(leaking.indexOf('class="mode-chart"')), /<li[^>]*>The key shares the most words with the other options\. Build/);
+	const balancedBank = renderItemCues(itemCuesView(repeated(balanced, 20)));
+	assert.match(balancedBank, /This comparison found no pattern across the course\./);
+	assert.match(balancedBank, /This comparison found no pattern across the bank\./);
+	assert.doesNotMatch(balancedBank, /Build the options from two parts|Keys share no more words/);
+	assert.equal(html.split("each tied option gets an equal part of one right answer").length - 1, 2, "Split credit is explained on the course row in each display mode");
+});
+
+test("key length and position advice appears only when the counts give a reason", () => {
+	const quiet = renderItemCues(itemCuesView(load()));
+	assert.doesNotMatch(quiet, /Turn on shuffle|Spread key length ranks across the bank/);
+	const ranked = renderItemCues(itemCuesView(repeated(balanced, 20, true)));
+	assert.match(ranked, /Spread key length ranks across the bank\. Moving every key to one rank creates a new cue\./);
+	assert.doesNotMatch(ranked, /Turn on shuffle|make the key shorter/i);
+	assert.match(renderItemCues(itemCuesView(repeated(balanced, 20, false))), /Turn on shuffle\. If order must be fixed, spread keys across positions\./);
+});
+
+test("the results table says once that probes have not run and separates ready from blocked banks", () => {
+	const blocked = itemCuesView(load()), html = renderItemCues(blocked);
+	const overview = html.slice(html.indexOf("<caption>Probe results"), html.indexOf('<details class="method">'));
+	assert.doesNotMatch(overview, /Not run|Choices-only|Cover-the-options/);
+	assert.match(overview, /Can(?:&#39;|')t run: English not confirmed/);
+	assert.match(overview, /<strong>Probes not run\.<\/strong> Ask your AI assistant to run the item-cue probes\. This table then shows how many keys the solvers found and how that compares with guessing\./);
+	assert.ok(itemCueGuides(blocked).some(reading => reading.see === "The masked probe can't run on a bank"));
+	const ready = itemCuesView(parseCourse(JSON.stringify(authored())));
+	assert.ok(ready.course.masked.applies);
+	assert.match(renderItemCues(ready), /<td[^>]*>Ready, not run yet<\/td>/);
+	assert.ok(!itemCueGuides(ready).some(reading => reading.see === "The masked probe can't run on a bank"));
+});
+
+test("change advice appears only in rows with flagged items and once per pattern in an item", () => {
+	const html = renderItemCues(itemCuesView(load()));
+	const clean = html.slice(html.indexOf("<caption>L2 · clean: cues to the key in single items</caption>"));
+	const cleanTable = clean.slice(0, clean.indexOf("</table>"));
+	assert.match(cleanTable, /None needed/);
+	assert.doesNotMatch(cleanTable, new RegExp(CUES.duplicate.fix));
+	const leads = renderItemCues(itemCuesView(parseCourse(JSON.stringify(replaceOptions(fixture(), ["Check the current report, today", "Check the current report, tomorrow", "Green", "Violet"])))));
+	const items = leads.slice(leads.indexOf("<caption>L2 · clean: item measurements</caption>"));
+	const cell = items.slice(0, items.indexOf("</table>"));
+	assert.match(cell, /First four words: check the current report\); Options 1 and 2 \(Label before comma: check the current report\)/);
+	assert.equal(cell.split("Consider moving shared words into the question").length - 1, 1);
+});
+
+test("excluded items name the patterns to check by hand", () => {
+	const raw = fixture(); raw.lessons[1]!.pages[0]!.blocks[0]!.assessment.selectionMode = "multiple";
+	const html = renderItemCues(itemCuesView(parseCourse(JSON.stringify(raw))));
+	assert.match(html, /Trace didn(?:&#39;|')t check these items\. Check each one by hand for the patterns Trace looks for:<\/p><ul><li>the key is the longest option<\/li><li>the key repeats words from the question<\/li>/);
 });

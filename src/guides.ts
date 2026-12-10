@@ -9,7 +9,6 @@ export interface Reading {
 
 export const GUIDES = {
 	"item-cues": [
-		{ see: "The masked probe can't run", could: "Read the reason in the results table and the note under it, then make the change it names. Until every bank can run, the course row has no masked score." },
 		{ see: "Keys concentrated at a position or length rank", could: "Compare the options of the items behind that count, allowing for options tied in length and for items that shuffle." },
 	],
 	trace: [
@@ -30,7 +29,7 @@ export const GUIDES = {
 	],
 	pace: [
 		{ see: "Narration much longer than reading time", could: "The audio may add explanation. Check whether learners can also read it in captions or a script." },
-		{ see: "A few pages far longer than their neighbours", could: "Open those pages and inspect the passages or media that account for the extra time." },
+		{ see: "A few pages far longer than their neighbours", could: "Open those pages and find the passages or narration scripts that account for the extra time." },
 		{ see: "A steep stretch of the running total", could: "Those pages add the most time. Open them first if the course needs to be shorter.", paceMode: "cumulative" },
 	],
 	evidence: [
@@ -78,7 +77,7 @@ export const GUIDES = {
 	readability: [
 		{ see: "A lesson with few shared words between sentences", could: "Open a passage and check whether each sentence makes its connection to the previous one clear." },
 		{ see: "Few causal or contrast connectives in an explanatory lesson", could: "Open an explanatory passage and check whether it states the cause or contrast it relies on." },
-		{ see: "A lesson high on several measures at once", could: "Read its sentences listed in Sentence structure and Sentences to review by page to see which wording accounts for the counts." },
+		{ see: "A lesson high on sentence length, clause cues and rare words together", could: "Read its sentences listed in Sentence structure and Sentences to review by page to see which wording accounts for the counts." },
 		{ see: "A lesson several Flesch–Kincaid grades above the rest", could: "Compare its sentence lengths and subject terms with a lesson at a lower grade." },
 	],
 	structure: [
@@ -88,14 +87,14 @@ export const GUIDES = {
 	"page-review": [
 		{ see: "A page with several counts at once", could: "Open that page under Sentences and rare words by page and check which wording learners must work through before they reach the task." },
 		{ see: "Flagged sentences in questions", could: "Read the question and its options and check whether the wording, rather than the skill, decides who answers correctly." },
-		{ see: "Counts rising in later lessons", could: "Compare a late page with an early one and check whether the extra wording carries new content." },
+		{ see: "Counts rising in later lessons", could: "Compare a late page with an early one to see which count rises, then read the sentences behind it under Sentences and rare words by page." },
 	],
 	vocabulary: [
 		{ see: "A lesson with many rare words", could: "Open the Rare words list and check how the lesson explains its subject terms." },
 		{ see: "Rare words with no glossary tooltip", could: "Check whether the nearby text explains the word or uses it as an example." },
 	],
 	acronyms: [
-		{ see: "Acronyms never spelled out", could: "Read the first use and check whether the intended audience has enough information to decode it." },
+		{ see: "Acronyms Trace did not find spelled out", could: "Read the first use and check whether the intended audience has enough information to decode it." },
 	],
 	terms: [
 		{ see: "Flags clustered in one lesson", could: "Open the flags in that lesson and check what prior knowledge its passages assume." },
@@ -103,7 +102,7 @@ export const GUIDES = {
 	],
 	emphasis: [
 		{ see: "A high share of emphasised words", could: "Open a page with many marked phrases and check which words still stand out." },
-		{ see: "Emphasis on labels rather than concepts", could: "Read the phrase list and check whether formatting helps learners find the ideas they need.", mode: "table" },
+		{ see: "Emphasised phrases that are not key ideas", could: "Read the phrase list and check whether each emphasised phrase is an idea learners need to notice.", mode: "table" },
 	],
 	visuals: [
 		{ see: "A passage that states several steps, branches or pairings", could: "Read the quoted passage and check whether a diagram could show those relationships while preserving its qualifications." },
@@ -117,6 +116,7 @@ export const isViewId = (value: unknown): value is ViewId => typeof value === "s
 export function itemCueGuides(view?: ItemCuesView): Reading[] {
 	const rows = view ? [view.course, ...view.banks] : [];
 	const readings: Reading[] = [...GUIDES["item-cues"]];
+	if (rows.some(row => !row.masked.applies && row.masked.reason !== "no-included-items")) readings.unshift({ see: "The masked probe can't run on a bank", could: "The note under the results table gives the cause. Where it names a change, such as setting the lesson language, make it and ask your AI assistant to run the probes again. Until every bank can run, the course row has no masked score." });
 	if (rows.some(row => row.choicesOnly)) readings.push({ see: "Choices-only probe above guessing", could: "The solver found keys without reading the questions. Check whether each key it found is the only option true on its own; if so, make the distractors true statements that don't answer this question. Subject knowledge alone can also explain the result." });
 	if (rows.some(row => row.coverTheOptions)) readings.push({ see: "Questions answered differently from the key, or not at all", could: "Read the question without its options. If it allows another answer, add the detail that decides it. If the solver couldn't tell, check whether the question depends on an image or media it couldn't see.", mode: "table" });
 	return readings;

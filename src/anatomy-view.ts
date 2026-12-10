@@ -24,21 +24,21 @@ const LANE_HELP: Record<(typeof LANES)[number], string> = {
 };
 const partialInput = (lessons: LessonAnatomy[]) => lessons.some(lesson => lesson.pace.some(page => page.measurementStatus === "partial"));
 const laneHelp = (role: (typeof LANES)[number], partial: boolean) => role === "unknown" && partial ? `May be an activity or a knowledge check. ${absence(true, "", "A right answer was", "text")}.` : LANE_HELP[role];
-const laneHeading = (role: (typeof LANES)[number], partial: boolean) => `<abbr class="defined" tabindex="0" title="${esc(laneHelp(role, partial))}">${LANE_LABEL[role]}</abbr>${role === "unknown" && partial ? ` <span class="file">right answer unknown (see <a href="#coverage">coverage note</a>)</span>` : ""}`;
+const laneHeading = (role: (typeof LANES)[number], partial: boolean) => `<abbr class="defined" tabindex="0" title="${esc(laneHelp(role, partial))}">${LANE_LABEL[role]}</abbr>${role === "unknown" && partial ? ` <span class="file">(Trace can't tell which; see <a href="#coverage">coverage note</a>)</span>` : ""}`;
 function lane(mark: LessonAnatomy["marks"][number]): (typeof LANES)[number] {
 	return mark.knowledgeCheck === null ? "unknown" : mark.knowledgeCheck ? "check" : mark.role === "response" ? "activity" : mark.role;
 }
 
 function rhythmNote({ withoutAction, textOnly, generatedBy }: Rhythm, partial: boolean): string {
 	const page = (lesson: number, number: number) => `<span data-page="${pageKey(lesson, number)}">${pageKey(lesson, number)}</span>`;
-	const group = (title: string, runs: Stretch[], none: string) =>
-		`<div><p class="rhythm-title">${title}</p>${
+	const group = (title: (found: boolean) => string, runs: Stretch[], none: string) =>
+		`<div><p class="rhythm-title">${title(runs.length > 0)}</p>${
 			runs.length
 				? `<ul>${runs.map((run) => `<li>${page(run.lesson, run.from)}–${page(run.lesson, run.to)} <span class="file">${run.pages} pages, ${Math.max(1, Math.round(run.seconds / 60))} min</span></li>`).join("")}</ul>`
 				: `<p class="rule">${none}</p>`
 		}</div>`;
-	const action = `Longest stretches without ${partial ? "a known" : "an"} activity or knowledge check${generatedBy ? `, including activities ${generated(generatedBy, "interpreted")} from instructions in the text` : ""}${partial ? ` (see <a href="#coverage">coverage note</a>)` : ""}`;
-	return `<div class="rhythm">${group(action, withoutAction, "No lesson goes four or more pages without one.")}${group("Longest runs of text-only pages", textOnly, "No lesson has four or more in a row.")}</div>`;
+	const action = (found: boolean) => `${found ? "Longest stretches" : "Stretches"} of four or more pages without ${partial ? "a known" : "an"} activity or knowledge check${generatedBy ? `, including activities ${generated(generatedBy, "interpreted")} from instructions in the text` : ""}${partial ? ` (see <a href="#coverage">coverage note</a>)` : ""}`;
+	return `<div class="rhythm">${group(action, withoutAction, "None in any lesson.")}${group((found) => `${found ? "Longest runs" : "Runs"} of four or more text-only pages`, textOnly, "None in any lesson.")}</div>`;
 }
 
 function barCell(value: number, max: number): string {
@@ -75,7 +75,7 @@ function compositionTable(lessons: LessonAnatomy[]): string {
 					.join("")}</tr>`,
 		)
 		.join("");
-	return `<table class="composition"><caption>Lesson totals</caption><thead><tr><th scope="col">Lesson</th>${columns
+	return `<table class="composition"><caption>Lesson totals, with blocks by what learners do</caption><thead><tr><th scope="col">Lesson</th>${columns
 		.map(([label]) => `<th scope="col" class="num">${label}</th>`)
 		.join("")}</tr></thead><tbody>${rows}</tbody></table>`;
 }
@@ -105,7 +105,7 @@ function blockGrid(lessons: LessonAnatomy[], firstLesson = 1): string {
 	const lessonMarks = pages.map((page, index) => (page.start ? `<line class="page" x1="${GRID_LABEL + index * cell}" x2="${GRID_LABEL + index * cell}" y1="4" y2="${height}"/><text class="page-label" x="${GRID_LABEL + index * cell + 3}" y="12">L${page.lesson}</text>` : "")).join("");
 	const total = lessons.reduce((sum, lesson) => sum + lesson.marks.length, 0);
 	return `${legend([["bg-key-1", "1 block"], ["bg-key-2", "2–3"], ["bg-key-3", "4–6"], ["bg-key-4", "7 or more"]])}
-<div class="scroll" tabindex="0" role="region" aria-label="Block types by page"><svg width="${width}" height="${height}" role="img" aria-label="${total} blocks across ${pages.length} pages, by what learners do with them. Table mode lists every block.">${lessonMarks}${rows}</svg></div>`;
+<div class="scroll" tabindex="0" role="region" aria-label="Blocks by what learners do, by page"><svg width="${width}" height="${height}" role="img" aria-label="${total} blocks across ${pages.length} pages, by what learners do with them. Table mode lists every block.">${lessonMarks}${rows}</svg></div>`;
 }
 
 const AXIS_WIDTH = 40;
@@ -160,7 +160,7 @@ function cumulativeChart(pages: Array<{ page: LessonAnatomy["pace"][number]; les
 	}).join("");
 	const lessonsMarks = pages.map(({ lesson, start }, index) => (start ? `<line class="page" x1="${x(index) - step / 2}" x2="${x(index) - step / 2}" y1="12" y2="${16 + H}"/><text class="page-label" x="${x(index) - step / 2 + 3}" y="10">L${lesson}</text>` : "")).join("");
 	const hits = pages.map(({ page, lesson }, index) => `<g data-page="${pageKey(lesson, page.number)}"><title>Reading so far\t${duration(page.readingSeconds)}\nNarration so far\t${duration(page.narrationSeconds)}</title><rect class="hit" x="${x(index) - step / 2}" y="16" width="${step}" height="${H}"/><line class="crosshair" x1="${x(index)}" x2="${x(index)}" y1="16" y2="${16 + H}"/><circle class="crosshair-dot narration" cx="${x(index)}" cy="${y(page.narrationSeconds)}" r="3.5"/><circle class="crosshair-dot reading" cx="${x(index)}" cy="${y(page.readingSeconds)}" r="3.5"/></g>`).join("");
-	return `<svg width="${W}" height="${H + 24}" viewBox="0 0 ${W} ${H + 24}" style="max-width:100%;height:auto" role="img" aria-label="Running total of reading and narration time in ${axis.unit} across ${pages.length} pages. Dashed narration is estimated from scripts. Table mode has the numbers."><text class="axis-label" x="8" y="${16 + H / 2}" transform="rotate(-90 8 ${16 + H / 2})" text-anchor="middle">${axis.unit}</text>${grid}${lessonsMarks}${narration}<polyline class="cumulative-reading" points="${line((page) => page.readingSeconds)}"/>${hits}</svg>`;
+	return `<svg width="${W}" height="${H + 24}" viewBox="0 0 ${W} ${H + 24}" style="max-width:100%;height:auto" role="img" aria-label="Running total of reading and narration time in ${axis.unit} across ${pages.length} pages. Dashed narration is estimated from scripts. Table mode has the numbers."><text class="axis-label" x="8" y="${16 + H / 2}" transform="rotate(-90 8 ${16 + H / 2})" text-anchor="middle">${axis.unit} so far</text>${grid}${lessonsMarks}${narration}<polyline class="cumulative-reading" points="${line((page) => page.readingSeconds)}"/>${hits}</svg>`;
 }
 
 function paceChart(lessons: LessonAnatomy[], maxSeconds: number, cumulative = false, firstLesson = 1): string {
@@ -186,7 +186,7 @@ function paceChart(lessons: LessonAnatomy[], maxSeconds: number, cumulative = fa
 			measured > 0 ? `<rect class="narration" x="${x(index)}" y="${y(measured)}" width="${bar}" height="${16 + H - y(measured)}"/>` : ""
 		}${page.estimatedNarrationSeconds > 0 ? `<rect class="narration-estimated" x="${x(index) + 0.5}" y="${y(page.narrationSeconds) + 0.5}" width="${bar - 1}" height="${Math.max(y(measured) - y(page.narrationSeconds) - 1, 0)}"/>` : ""}<line class="reading" x1="${x(index) - 1}" x2="${x(index) + bar + 1}" y1="${y(page.readingSeconds)}" y2="${y(page.readingSeconds)}"/></g>`;
 	}).join("");
-	return `<svg width="${W}" height="${H + 24}" viewBox="0 0 ${W} ${H + 24}" style="max-width:100%;height:auto" role="img" aria-label="Reading and narration time per page in ${axis.unit} across ${pages.length} pages. Table mode has the numbers."><text class="axis-label" x="8" y="${16 + H / 2}" transform="rotate(-90 8 ${16 + H / 2})" text-anchor="middle">${axis.unit}</text>${grid}${lessonMarks}${bands}</svg>`;
+	return `<svg width="${W}" height="${H + 24}" viewBox="0 0 ${W} ${H + 24}" style="max-width:100%;height:auto" role="img" aria-label="Reading and narration time per page in ${axis.unit} across ${pages.length} pages. Table mode has the numbers."><text class="axis-label" x="8" y="${16 + H / 2}" transform="rotate(-90 8 ${16 + H / 2})" text-anchor="middle">${axis.unit} per page</text>${grid}${lessonMarks}${bands}</svg>`;
 }
 
 function lessonRunningTotal(lesson: LessonAnatomy, number: number): string {
@@ -207,8 +207,10 @@ function paceTable(lessons: LessonAnatomy[]): string {
 			),
 		)
 		.join("");
-	return `<div class="table-wrap" tabindex="0" role="region" aria-label="Reading and narration time by page"><table class="blocks"><caption class="sr">Reading and narration time by page</caption><thead><tr><th scope="col">Page</th><th scope="col">Where</th><th scope="col" class="num">Words</th><th scope="col" class="num">Reading (s)</th><th scope="col" class="num">Narration (s)</th><th scope="col" class="num">Narration estimated from script (s)</th><th scope="col" class="num">Reading so far (s)</th><th scope="col" class="num">Narration so far (s)</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+	return `<div class="table-wrap" tabindex="0" role="region" aria-label="Reading and narration time by page"><table class="blocks"><caption class="sr">Reading and narration time by page</caption><thead><tr><th scope="col">Page</th><th scope="col">Where</th><th scope="col" class="num">Words</th><th scope="col" class="num">Reading (s)</th><th scope="col" class="num">Narration total (s)</th><th scope="col" class="num">Part of narration estimated from script (s)</th><th scope="col" class="num">Reading so far (s)</th><th scope="col" class="num">Narration so far (s)</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
+
+const GRADING: Record<string, string> = { none: "not graded", partial: "partial credit", exact: "all or nothing" };
 
 function blockTable(lessons: LessonAnatomy[]): string {
 	const expanded = lessons.some(lesson => lesson.marks.some(mark => mark.scoring));
@@ -216,7 +218,7 @@ function blockTable(lessons: LessonAnatomy[]): string {
 		.flatMap((lesson, lessonIndex) =>
 			lesson.marks.map(
 				(mark) =>
-					`<tr data-lesson="${lessonIndex + 1}"><th scope="row">${esc(mark.type)}</th><td>${LANE_LABEL[lane(mark)]}</td>${expanded ? `<td>${mark.scoring ? `${mark.scoring.scored ? "Scored" : "Completion only"}; ${esc(mark.scoring.gradingMode)}; ${mark.scoring.points === null ? mark.scoring.scored ? "100 points by default" : "no points set" : `${mark.scoring.points} points`}` : "–"}</td>` : ""}<td class="num">${mark.words}</td><td class="where"><span data-page="${pageKey(lessonIndex + 1, mark.page)}">${pageKey(lessonIndex + 1, mark.page)}</span> <span class="channel">${esc(lesson.file)}:${mark.line ?? "?"}</span></td></tr>`,
+					`<tr data-lesson="${lessonIndex + 1}"><th scope="row">${esc(mark.type)}</th><td>${LANE_LABEL[lane(mark)]}</td>${expanded ? `<td>${mark.scoring ? `${mark.scoring.scored ? "Scored" : "Completion only"}, ${GRADING[mark.scoring.gradingMode] ?? `grading: ${esc(mark.scoring.gradingMode)}`}, ${mark.scoring.points === null ? mark.scoring.scored ? "100 points by default" : "no points set" : `${mark.scoring.points} points`}` : "Nothing to score"}</td>` : ""}<td class="num">${mark.words}</td><td class="where"><span data-page="${pageKey(lessonIndex + 1, mark.page)}">${pageKey(lessonIndex + 1, mark.page)}</span> <span class="channel">${esc(lesson.file)}:${mark.line ?? "?"}</span></td></tr>`,
 			),
 		)
 		.join("");
@@ -228,9 +230,9 @@ export function renderAnatomy(report: Shape): string {
 	id: "anatomy",
 	level: 3,
 	title: "Anatomy",
-	question: "What is each lesson made of, and where do learners act?",
-	lead: `<div class="table-wrap" tabindex="0" role="region" aria-label="Lesson totals">${compositionTable(report.anatomy)}</div>${method(`<ul class="rule"><li>Blocks are grouped by what learners do with them. Blocks inside columns count one by one. Headings, dividers, buttons and logic blocks are left out.</li><li>A sequence counts as explore only when it is horizontal and scrolls.${partialInput(report.anatomy) ? " Studio does not pass these settings to Trace, so every sequence counts as text." : ""}</li><li>Words are on-screen text, including headings. Narration, transcripts and alt text are left out.</li><li>The bar beside each number compares lessons within that column.</li></ul>`)}`,
-	chart: `<h4 class="chart-title">Block types by page</h4>${lessonVariants(report.anatomy.map((_, index) => index + 1), (lesson) => (lesson === null ? blockGrid(report.anatomy) : blockGrid([report.anatomy[lesson - 1] as LessonAnatomy], lesson)))}`,
+	question: "How much of each lesson is text, media, explore, activities and knowledge checks?",
+	lead: `<div class="table-wrap" tabindex="0" role="region" aria-label="Lesson totals, with blocks by what learners do">${compositionTable(report.anatomy)}</div>${method(`<ul class="rule"><li>Blocks are grouped by what learners do with them. Blocks inside columns count one by one. Headings, dividers, buttons and logic blocks are left out.</li><li>A sequence counts as explore only when it is horizontal and scrolls.${partialInput(report.anatomy) ? " Studio's schema 1 course data, which this report was read from, leaves out these settings, so every sequence counts as text." : ""}</li><li>Words are on-screen text, including headings. Narration, transcripts and alt text are left out.</li><li>The bar beside each number compares lessons within that column.</li></ul>`)}`,
+	chart: `<h4 class="chart-title">Blocks by what learners do, by page</h4>${lessonVariants(report.anatomy.map((_, index) => index + 1), (lesson) => (lesson === null ? blockGrid(report.anatomy) : blockGrid([report.anatomy[lesson - 1] as LessonAnatomy], lesson)))}`,
 	table: blockTable(report.anatomy),
 	after: rhythmNote(report.rhythm, partialInput(report.anatomy)),
 })}`;
@@ -250,7 +252,7 @@ export function renderPace(report: Shape): string {
 		{ value: "page", label: "Time per page", icon: "chart-histogram", checked: true },
 		{ value: "cumulative", label: "Running total across the course", icon: "chart-line" },
 	]),
-	lead: method(`<ul class="rule"><li>Reading time: on-screen words read once at ${READING_WPM} words per minute (Brysbaert, 2019).</li><li>Narration time: ${expanded ? `the words of each enabled script linked to the page, spoken at ${Math.round(report.speakingWpm)} words per minute. Recorded narration times, listed under the coverage note, may be shorter than the audio, so they are not used.` : `the measured audio length where Trace has it. Otherwise it is estimated from the page's narration script at ${Math.round(report.speakingWpm)} words per minute.`}</li><li>Transcripts add no reading or narration time. Audio and video playback time is unknown and not included.</li></ul>`, "How time is estimated"),
+	lead: method(`<ul class="rule"><li>Reading time: on-screen words read once at ${READING_WPM} words per minute (Brysbaert, 2019).</li><li>Narration time: ${expanded ? `the words of each enabled script linked to the page, spoken at ${Math.round(report.speakingWpm)} words per minute. Studio's recorded narration times, listed at the top of the report under Media files, assessment groups and narration recordings, are not used: they mark where Studio matched the audio to its script, not how long the audio plays.` : `the measured audio length where Trace has it. Otherwise it is estimated from the page's narration script at ${Math.round(report.speakingWpm)} words per minute.`}</li><li>Transcripts add no reading or narration time. Audio and video playback time is unknown and not included.</li></ul>`, "How time is estimated"),
 	chart: `<div class="pace-mode" data-mode="page">${legend(expanded ? [["narration-estimated", "Narration, estimated from script"], ["reading", "Reading on-screen text"]] : [["narration", "Narration audio"], ["narration-estimated", "Narration, estimated from script"], ["reading", "Reading on-screen text"]])}${lessonVariants(report.anatomy.map((_, index) => index + 1), (lesson) => (lesson === null ? paceChart(report.anatomy, perPageMax) : paceChart([report.anatomy[lesson - 1] as LessonAnatomy], perPageMax, false, lesson)))}</div>
 <div class="pace-mode" data-mode="cumulative">${legend([["cumulative-narration", expanded ? "Narration, estimated from scripts" : "Narration, dashed where estimated from a script"], ["cumulative-reading", "Reading on-screen text"]])}${lessonVariants(cumulative.map((_, index) => index + 1), (lesson) => (lesson === null ? paceChart(cumulative, cumulativeMax, true) : lessonRunningTotal(report.anatomy[lesson - 1] as LessonAnatomy, lesson)))}</div>`,
 	table: paceTable(report.anatomy),

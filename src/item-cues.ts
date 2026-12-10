@@ -244,7 +244,7 @@ export function englishEvidence(text: string): { words: number; evidence: number
 	return { words: words.length, evidence, conflicts: markers.filter(word => FOREIGN_ONLY.has(word) || markers.length > 1 || evidence === 0) };
 }
 
-const HOLD_DETAIL = "The masked probe cannot run until the course confirms its lessons are in English. Add locale: en to course.yaml, or lang: en to each lesson. Then inspect the course again with a Studio version that reports lesson language, and run the probes again.";
+const HOLD_DETAIL = "The masked probe cannot run until the course confirms its lessons are in English. Set the course language to English (locale: en in course.yaml) or the language of each lesson (lang: en in the lesson). Then ask your AI assistant to inspect the course again with a Studio version that reports lesson language, and to run the probes again.";
 function maskedLanguage(course: Course, items: CueItem[]): MaskEligibility {
 	const index = indexCourse(course), unknown: string[] = [], foreign: string[] = [], legacyForeign: string[] = [];
 	for (const item of items) {
