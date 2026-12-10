@@ -501,11 +501,14 @@ test("sentences to review by page count long sentences, possible passives in pro
 	assert.deepEqual([wrap!.ref, wrap!.words], [null, 0]);
 	assert.deepEqual(measured.lessons, languageView(build(false)).lessons);
 	const rendered = renderSentences(measured);
-	const rows = [["1.1", "Opening forms", "103", "1", "2", "2", "0"], ["1.2", "Check", "13", "0", "1", "0", "1"], ["1.3", "Wrap-up", "0", "0", "0", "0", "0"]];
+	const rows = [["Opening forms", "1.1", "103", "1", "2", "2", "0"], ["Check", "1.2", "13", "0", "1", "0", "1"], ["Wrap-up", "1.3", "0", "0", "0", "0", "0"]];
 	assert.deepEqual(lessonRows(rendered, "Sentences to review by page", 1), rows);
 	assert.equal(renderSentences(JSON.parse(JSON.stringify(measured))), rendered);
 	assert.match(rendered, /Most on one page, long sentences: Opening forms \(1\); possible passive patterns: Opening forms \(2\)/);
 	assert.match(rendered, /<title>Opening forms: 1 long sentence<\/title>/);
+	assert.match(rendered, /<li data-lesson="1" data-sentence="1\.2\.q1"><q>Which form was signed by the manager\?<\/q> <span class="file"><code>1\.2\.q1<\/code> · possible passive · question · <span data-ref="[^"]+"><span data-page="1\.2" title="[^"]*lesson-1\.prax:\d+"/);
+	assert.match(rendered, /<td class="where" data-sort="3"[^>]*>1\.3<\/td>/);
+	assert.match(rendered, /<td class="where" data-sort="1"[^>]*><span data-ref="[^"]+"><span data-page="1\.1"/);
 	assert.match(rendered, /<title>Opening forms: 2 possible passive patterns<\/title>/);
 	const french = languageView(build(true, "fr"));
 	assert.equal(french.pages, null);
