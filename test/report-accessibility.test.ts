@@ -120,6 +120,7 @@ async function open(page: Page, html: string): Promise<void> {
 
 async function mode(page: Page, value: "chart" | "table"): Promise<void> {
 	await page.locator(`input[name="mode-all"][value="${value}"]`).check();
+	await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
 	assert.equal(await page.locator(`.seg-mode input[value="${value}"]:not(:checked)`).count(), 0, `Global ${value} control must update every view`);
 }
 
