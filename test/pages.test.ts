@@ -40,7 +40,7 @@ test("Pages records hold each page's counts, separate measured zeros from counts
 		{ page: 1, introduction: true, practice: false, line: 3, long: 0, passive: 0, rare: 0, itemsChecked: null, cueToKey: null, optionWording: null, limits: undefined },
 		{ page: 2, introduction: false, practice: false, line: 8, long: 1, passive: 1, rare: 1, itemsChecked: null, cueToKey: null, optionWording: null, limits: undefined },
 		{ page: 3, introduction: false, practice: true, line: 12, long: 0, passive: 0, rare: 0, itemsChecked: 1, cueToKey: 1, optionWording: 0, limits: undefined },
-		{ page: 4, introduction: false, practice: true, line: 16, long: 0, passive: 0, rare: 0, itemsChecked: 0, cueToKey: null, optionWording: null, limits: undefined },
+		{ page: 4, introduction: false, practice: true, line: 16, long: 0, passive: 0, rare: 0, itemsChecked: 0, cueToKey: null, optionWording: null, limits: { cueToKey: "Item cues left out every choice question on this page", optionWording: "Item cues left out every choice question on this page" } },
 		{ page: 5, introduction: false, practice: false, line: 20, long: null, passive: null, rare: null, itemsChecked: null, cueToKey: null, optionWording: null, limits: { long: "source page", passive: "source page", rare: "source page" } },
 	]);
 	assert.deepEqual(pages[1]?.blocks, { text: 1, media: 0, explore: 0, activity: 0, check: 0 });
@@ -59,13 +59,21 @@ test("Pages shows every count in Table mode and a scaled lane per count in Chart
 	assert.equal(cell(2, "Long sentences"), "1");
 	assert.equal(cell(3, "Items with a cue to the key"), "1");
 	assert.equal(cell(4, "Items checked"), "0");
-	assert.equal(cell(4, "Items with a cue to the key"), "");
+	assert.equal(cell(4, "Items with a cue to the key"), "Not checked: Item cues left out every choice question on this page");
+	assert.equal(cell(1, "Items with a cue to the key"), "");
 	assert.equal(cell(5, "Long sentences"), "Not checked: source page");
 	assert.match(row(2), /<span class="channel">a\.prax:8<\/span>/);
 	assert.doesNotMatch(table, /Total|New concepts|Objectives stated/);
 	assert.match(view, /Words, up to \d+/);
 	assert.match(view, /Long sentences, up to 1/);
 	assert.match(view, /<rect class="t-bar" data-page="1\.2"/);
+	const chart = view.match(/<div class="mode-chart">[\s\S]*?<\/svg>/)?.[0] ?? "";
+	assert.match(chart, /<rect class="t-unchecked" data-page="1\.5"[^>]*><title>Long sentences\nNot checked: source page<\/title>/);
+	assert.match(chart, /<rect class="t-unchecked" data-page="1\.4"[^>]*><title>Items with a cue to the key\nNot checked: Item cues left out/);
+	assert.match(chart, /<circle class="t-zero" data-page="1\.3"[^>]*><title>Items with option wording to review\nItems with option wording to review: 0<\/title>/);
+	assert.doesNotMatch(chart, /<circle class="t-zero" data-page="1\.1"/);
+	assert.match(chart, /class="key t-zero"[^>]*><\/span>Checked, none found/);
+	assert.match(chart, /class="key t-unchecked"[^>]*><\/span>Not checked/);
 });
 
 test("in a course not in English, Pages says which wording counts it couldn't check and that only duplicate options were checked", () => {
@@ -76,4 +84,18 @@ test("in a course not in English, Pages says which wording counts it couldn't ch
 	assert.match(html, /data-label="Long sentences">Not checked: English-only rule<\/td>/);
 	assert.match(html, /<th scope="col" class="num"[^>]*>Items with a cue to the key \(duplicate options only\)/);
 	assert.match(html, /<text class="lane-note"[^>]*>Not checked: English-only rule<\/text>/);
+});
+
+test("a course with no prose sentences has no length reference, so Pages leaves long sentences unchecked instead of reporting zero", () => {
+	const course = parseCourse(JSON.stringify({
+		ok: true, schema: "praxity-inspect/1", projectionVersion: 2, studioVersion: "synthetic", revision: "b".repeat(64), course: { title: "Quiz", locale: "en" },
+		lessons: [{ file: "a.prax", title: "Quiz", sha256: "synthetic", narration: [], unlinkedNarration: [], unlinkedNarrationCount: 0, pages: [
+			page(1, "Check", [choice("a/1", "Which of these colours does the team use to mark the drain valve on every pump in the plant before the first shift of the day begins?", ["Red", "Blue", "Green", "Violet"], 3)]),
+		] }],
+	}));
+	const shape = anatomy(course);
+	const built = buildReport(course.course, { schema: course.schema, studioVersion: course.studioVersion }, courseHash(course), shape, traceView(course, shape.lessons, {}), languageView(course), emphasisView(course), { itemCues: itemCuesView(course) });
+	assert.equal(built.pages[0]?.long, null);
+	assert.equal(built.pages[0]?.limits?.long, "the course has no prose sentences to set the length reference");
+	assert.equal(built.pages[0]?.passive, 0);
 });
