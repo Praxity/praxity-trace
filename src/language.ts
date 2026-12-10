@@ -667,7 +667,7 @@ function profileTable(view: LanguageView): string {
 			}),
 		)
 		.join("");
-	const head = (label: string, help: string) => `<th scope="col" class="num two-line"><abbr class="defined" tabindex="0" title="${esc(help)}">${label}</abbr></th>`;
+	const head = (label: string, help: string) => `<th scope="col" class="num"><abbr class="defined" tabindex="0" title="${esc(help)}">${label}</abbr></th>`;
 	return `<div class="table-wrap" tabindex="0" role="region" aria-label="Text profile by lesson"><table class="blocks"><caption class="sr">Text profile by lesson</caption><thead><tr><th scope="col">Lesson</th><th scope="col">Channel</th><th scope="col" class="num">Words</th>${[
 		head("Median sentence<br>(words)", "Median words per sentence."),
 		head("Clause cues<br>per 100 sentences", "Subordinating words such as because, although, which and who, per 100 sentences."),

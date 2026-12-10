@@ -156,7 +156,6 @@ abbr.defined{text-decoration:underline dotted var(--muted);text-underline-offset
 th,td{padding:.45rem .7rem;border-bottom:1px solid var(--grid);text-align:left;vertical-align:top}
 thead th{vertical-align:bottom;color:var(--ink-2);font-size:.8rem;font-weight:600;line-height:1.25;border-bottom:1px solid var(--axis)}
 thead th.num{white-space:normal;max-width:7rem}
-thead th.two-line{white-space:nowrap}
 tbody th{font-weight:500}
 tbody tr:hover>*{background:color-mix(in srgb,var(--plane) 70%,transparent)}
 tbody tr[hidden]{display:none}

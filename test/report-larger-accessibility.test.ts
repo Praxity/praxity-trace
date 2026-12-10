@@ -90,6 +90,15 @@ test("larger report keeps visual tables decorative and disclosures reachable", {
 			await page.setViewportSize({ width: 1440, height: 900 });
 			await page.locator('input[name="mode-all"][value="chart"]').check();
 		});
+		await context.test("table headers show their whole label", async () => {
+			await page.setViewportSize({ width: 1440, height: 900 });
+			await page.locator('input[name="mode-all"][value="table"]').check();
+			const clipped = await page.locator(".report-content thead th").evaluateAll(heads => heads
+				.filter(head => head.getClientRects().length && head.scrollWidth > head.clientWidth + 1)
+				.map(head => head.textContent?.trim()));
+			assert.deepEqual(clipped, [], "No table header may be cut off");
+			await page.locator('input[name="mode-all"][value="chart"]').check();
+		});
 		await context.test("the lesson filter hides rows and items from other lessons, then resets", async () => {
 			await page.setViewportSize({ width: 1440, height: 900 });
 			const menu = page.locator('.lesson-filter[data-filter-view="all"] > details');
