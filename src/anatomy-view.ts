@@ -1,6 +1,6 @@
 import { type Lane, lane, lanesFor, type LessonAnatomy, READING_WPM, type Rhythm, type Stretch } from "./anatomy.ts";
 import { absence, generated, legend, lessonVariants, method, segmented, viewBlock } from "./modes.ts";
-import { esc, lessonHeading, pageKey } from "./places.ts";
+import { esc, lessonHeading, pageKey, pageLink } from "./places.ts";
 
 type Shape = { anatomy: LessonAnatomy[]; rhythm: Rhythm; speakingWpm: number };
 
@@ -25,7 +25,7 @@ const laneHelp = (role: Lane, partial: boolean) => role === "unknown" && partial
 const laneHeading = (role: Lane, partial: boolean) => `<abbr class="defined" tabindex="0" title="${esc(laneHelp(role, partial))}">${LANE_LABEL[role]}</abbr>${role === "unknown" && partial ? ` <span class="file">(Trace can't tell which; see <a href="#coverage">coverage note</a>)</span>` : ""}`;
 
 function rhythmNote({ withoutAction, textOnly, generatedBy }: Rhythm, partial: boolean): string {
-	const page = (lesson: number, number: number) => `<span data-page="${pageKey(lesson, number)}">${pageKey(lesson, number)}</span>`;
+	const page = (lesson: number, number: number) => pageLink(pageKey(lesson, number));
 	const group = (title: (found: boolean) => string, runs: Stretch[], none: string) =>
 		`<div><p class="rhythm-title">${title(runs.length > 0)}</p>${
 			runs.length
@@ -197,7 +197,7 @@ function paceTable(lessons: LessonAnatomy[]): string {
 			lesson.pace.map(
 				(page, pageIndex) => {
 					const total = cumulative[lessonIndex]?.pace[pageIndex];
-					return `<tr data-lesson="${lessonIndex + 1}"><th scope="row">${esc(page.title)}</th><td class="where"><span data-page="${pageKey(lessonIndex + 1, page.number)}" title="${esc(lesson.file)}">${pageKey(lessonIndex + 1, page.number)}</span></td><td class="num">${page.words}</td><td class="num">${Math.round(page.readingSeconds)}</td><td class="num">${Math.round(page.narrationSeconds)}</td><td class="num">${Math.round(page.estimatedNarrationSeconds)}</td><td class="num">${Math.round(total?.readingSeconds ?? 0)}</td><td class="num">${Math.round(total?.narrationSeconds ?? 0)}</td></tr>`;
+					return `<tr id="pace-${pageKey(lessonIndex + 1, page.number)}" data-lesson="${lessonIndex + 1}"><th scope="row">${esc(page.title)}</th><td class="where">${pageLink(pageKey(lessonIndex + 1, page.number), lesson.file)}</td><td class="num">${page.words}</td><td class="num">${Math.round(page.readingSeconds)}</td><td class="num">${Math.round(page.narrationSeconds)}</td><td class="num">${Math.round(page.estimatedNarrationSeconds)}</td><td class="num">${Math.round(total?.readingSeconds ?? 0)}</td><td class="num">${Math.round(total?.narrationSeconds ?? 0)}</td></tr>`;
 				},
 			),
 		)
@@ -212,8 +212,8 @@ function blockTable(lessons: LessonAnatomy[]): string {
 	const rows = lessons
 		.flatMap((lesson, lessonIndex) =>
 			lesson.marks.map(
-				(mark) =>
-					`<tr data-lesson="${lessonIndex + 1}"><th scope="row">${esc(mark.type)}</th><td>${LANE_LABEL[lane(mark)]}</td>${expanded ? `<td>${mark.scoring ? `${mark.scoring.scored ? "Scored" : "Completion only"}, ${GRADING[mark.scoring.gradingMode] ?? `grading: ${esc(mark.scoring.gradingMode)}`}, ${mark.scoring.points === null ? mark.scoring.scored ? "100 points by default" : "no points set" : `${mark.scoring.points} points`}` : "Nothing to score"}</td>` : ""}<td class="num">${mark.words}</td><td class="where"><span data-page="${pageKey(lessonIndex + 1, mark.page)}">${pageKey(lessonIndex + 1, mark.page)}</span> <span class="channel">${esc(lesson.file)}:${mark.line ?? "?"}</span></td></tr>`,
+				(mark, markIndex) =>
+					`<tr${lesson.marks.findIndex((other) => other.page === mark.page) === markIndex ? ` id="anatomy-${pageKey(lessonIndex + 1, mark.page)}"` : ""} data-lesson="${lessonIndex + 1}"><th scope="row">${esc(mark.type)}</th><td>${LANE_LABEL[lane(mark)]}</td>${expanded ? `<td>${mark.scoring ? `${mark.scoring.scored ? "Scored" : "Completion only"}, ${GRADING[mark.scoring.gradingMode] ?? `grading: ${esc(mark.scoring.gradingMode)}`}, ${mark.scoring.points === null ? mark.scoring.scored ? "100 points by default" : "no points set" : `${mark.scoring.points} points`}` : "Nothing to score"}</td>` : ""}<td class="num">${mark.words}</td><td class="where"><span data-page="${pageKey(lessonIndex + 1, mark.page)}">${pageKey(lessonIndex + 1, mark.page)}</span> <span class="channel">${esc(lesson.file)}:${mark.line ?? "?"}</span></td></tr>`,
 			),
 		)
 		.join("");

@@ -211,5 +211,22 @@ test("larger report keeps visual tables decorative and disclosures reachable", {
 			await page.evaluate(() => localStorage.clear());
 			await notes.evaluate(details => { (details as HTMLDetailsElement).open = false; });
 		});
+		await context.test("a page link opens Pages in Table mode at that page's row, and the row links back", async () => {
+			await page.locator('#view-trace .seg-mode input[value="chart"]').check();
+			await page.locator("#view-trace .lesson-filter summary").click();
+			await page.locator('#view-trace .lesson-filter input[value="2"]').check();
+			const link = page.locator('#view-pace .mode-table tr[data-lesson="1"] a[href^="#pages-"]').first();
+			const key = (await link.getAttribute("href"))!.slice("#pages-".length);
+			const row = page.locator(`[id="pages-${key}"]`);
+			assert.equal(await row.isVisible(), false);
+			await link.click();
+			assert.equal(await page.locator('#view-trace .seg-mode input[value="table"]').isChecked(), true);
+			assert.equal(await page.locator('#view-trace .lesson-filter input[value="1"]').isChecked(), true);
+			assert.equal(await row.isVisible(), true);
+			assert.equal(await page.evaluate(() => location.hash), `#pages-${key}`);
+			await row.locator("a", { hasText: "Pace" }).click();
+			assert.equal(await page.locator(`[id="pace-${key}"]`).isVisible(), true);
+			assert.equal(await page.evaluate(() => location.hash), `#pace-${key}`);
+		});
 	} finally { await browser.close(); }
 });

@@ -54,7 +54,7 @@ test("Pages shows every count in Table mode and a scaled lane per count in Chart
 	const view = html.slice(html.indexOf('id="view-trace"'), html.indexOf("</section>", html.indexOf('id="view-trace"')));
 	assert.match(view, /<h2[^>]*id="trace"[^>]*>Pages<\/h2>/);
 	const table = view.match(/<table class="blocks trace-table pages-table"[\s\S]*?<\/table>/)?.[0] ?? "";
-	const row = (number: number) => table.match(new RegExp(`<tr data-lesson="1"[^>]*><th[^>]*><span data-page="1\\.${number}">[\\s\\S]*?</tr>`))?.[0] ?? "";
+	const row = (number: number) => table.match(new RegExp(`<tr id="pages-1\\.${number}" data-lesson="1"[^>]*><th[^>]*><span data-page="1\\.${number}">[\\s\\S]*?</tr>`))?.[0] ?? "";
 	const cell = (number: number, label: string) => row(number).match(new RegExp(`data-label="${label}">([^<]*)</td>`))?.[1];
 	assert.equal(cell(2, "Long sentences"), "1");
 	assert.equal(cell(3, "Items with a cue to the key"), "1");
@@ -98,4 +98,18 @@ test("a course with no prose sentences has no length reference, so Pages leaves 
 	assert.equal(built.pages[0]?.long, null);
 	assert.equal(built.pages[0]?.limits?.long, "the course has no prose sentences to set the length reference");
 	assert.equal(built.pages[0]?.passive, 0);
+});
+
+test("page numbers link to their row in Pages, and each Pages row links to the same page in Anatomy, Pace and Sentences to review by page", () => {
+	const html = renderHtml(report("en"));
+	const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]!);
+	assert.deepEqual(ids.filter((id, index) => ids.indexOf(id) !== index), []);
+	const targets = [...new Set([...html.matchAll(/href="#([^"]+)"/g)].map((match) => match[1]!))];
+	assert.deepEqual(targets.filter((target) => !ids.includes(target)), []);
+	const row = (id: string) => html.match(new RegExp(`<tr id="${id.replace(".", "\\.")}"[\\s\\S]*?</tr>`))?.[0] ?? "";
+	assert.match(row("pages-1.2"), /<span class="see-also"><a href="#anatomy-1\.2">Anatomy<\/a> · <a href="#pace-1\.2">Pace<\/a> · <a href="#page-review-1\.2">Sentences<\/a><\/span>/);
+	assert.match(row("pages-1.5"), /<span class="see-also"><a href="#anatomy-1\.5">Anatomy<\/a> · <a href="#pace-1\.5">Pace<\/a><\/span>/);
+	for (const id of ["pace-1.2", "page-review-1.2"]) assert.match(row(id), /<a href="#pages-1\.2" data-page="1\.2"/);
+	assert.match(html, /<tr id="anatomy-1\.3" [^>]*><th scope="row"[^>]*>assessment<\/th>/);
+	assert.match(html, /<th scope="row"[^>]*><span class="file"><a href="#pages-1\.3" data-page="1\.3">[^<]+<\/a> · a\.prax:12<\/span><\/th>/);
 });

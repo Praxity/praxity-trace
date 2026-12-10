@@ -115,7 +115,7 @@ test("Pages has one row per page and separates response blocks from explore bloc
 		{ stated: [], instructed: ["O1"], activities: ["O1"], checks: ["O1"] },
 	]);
 	const table = renderTrace(trace, pagesOf(course, trace)).match(/<table class="blocks trace-table pages-table" role="table">[\s\S]*?<\/table>/)?.[0] ?? "";
-	assert.match(table, /<th scope="row" data-sort="1" role="rowheader" data-label="Page"><span data-page="1\.1">1\.1<\/span> [^<]*<span class="channel">[^<]*\.prax:1<\/span><\/th>[\s\S]*data-label="Objectives stated">O1<\/td>/);
+	assert.match(table, /<th scope="row" data-sort="1" role="rowheader" data-label="Page"><span data-page="1\.1">1\.1<\/span> [^<]*<span class="channel">[^<]*\.prax:1<\/span><span class="see-also">[\s\S]*?<\/span><\/th>[\s\S]*data-label="Objectives stated">O1<\/td>/);
 	assert.doesNotMatch(table, /tabindex|title=/);
 });
 
@@ -132,7 +132,7 @@ test("Pages keeps the last page inside a 1000 px plot", () => {
 	assert.ok(width <= 312 + 1000);
 	assert.match(html, /data-page="1\.300"/);
 	assert.match(html, /width="5" height="5"/);
-	assert.equal((html.match(/<tr data-lesson="1" role="row"><th scope="row" data-sort="\d+" role="rowheader" data-label="Page"><span data-page="1\./g) ?? []).length, 300);
+	assert.equal((html.match(/<tr id="pages-1\.\d+" data-lesson="1" role="row"><th scope="row" data-sort="\d+" role="rowheader" data-label="Page"><span data-page="1\./g) ?? []).length, 300);
 });
 
 test("activities end in the flow evidence column", () => {

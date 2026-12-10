@@ -80,7 +80,7 @@ test("emphasis inventories each on-screen tag, counts nested words once, and ski
 	const html = renderEmphasis(noModels);
 	assert.match(html, /id="view-emphasis"/);
 	assert.match(html, /L1.*<\/th>/);
-	assert.match(html, /<span class="file">[A-Za-z]+ · <span[^>]*>1.1<\/span>/);
+	assert.match(html, /<span class="file">[A-Za-z]+ · <a href="#pages-1\.1"[^>]*>1\.1<\/a>/);
 	assert.equal(noModels.spans.some((span) => ["credit", "spoken", "hidden"].includes(span.text)), false);
 });
 

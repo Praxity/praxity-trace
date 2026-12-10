@@ -3,7 +3,7 @@ import { blockTexts, narrations, narrationText, STOP_WORDS, stripTags, TAG, tool
 import { gunzipSync } from "node:zlib";
 
 import type { Course } from "./inspect.ts";
-import { buildPlaces, esc, isCreditPage, locateBlocks, pageKey, type Places, where } from "./places.ts";
+import { buildPlaces, esc, isCreditPage, locateBlocks, pageKey, pageLink, type Places, where } from "./places.ts";
 import { legend, method, sectionHead, viewBlock } from "./modes.ts";
 import { renderTerms, type TermsView } from "./terms.ts";
 
@@ -825,7 +825,7 @@ function pageReviewChart(view: LanguageView, pages: PageReview[]): string {
 
 function pageReviewTable(view: LanguageView, pages: PageReview[]): string {
 	const rows = pages
-		.map((page, index) => `<tr data-lesson="${page.lesson}"><th scope="row">${esc(page.title)}</th><td class="where" data-sort="${index + 1}">${page.ref ? pointer(view, page.ref) : `${page.lesson}.${page.page}`}</td><td class="num">${page.words}</td>${REVIEW_KINDS.map(([kind]) => `<td class="num">${reviewCount(page, kind)}</td>`).join("")}<td class="num">${flaggedSentences(page).filter((sentence) => sentence.channel === "question").length}</td></tr>`)
+		.map((page, index) => `<tr id="page-review-${page.lesson}.${page.page}" data-lesson="${page.lesson}"><th scope="row">${esc(page.title)}</th><td class="where" data-sort="${index + 1}">${page.ref ? pointer(view, page.ref) : pageLink(`${page.lesson}.${page.page}`)}</td><td class="num">${page.words}</td>${REVIEW_KINDS.map(([kind]) => `<td class="num">${reviewCount(page, kind)}</td>`).join("")}<td class="num">${flaggedSentences(page).filter((sentence) => sentence.channel === "question").length}</td></tr>`)
 		.join("");
 	return `<div class="table-wrap" tabindex="0" role="region" aria-label="Sentences to review by page"><table class="blocks"><caption class="sr">Sentences to review by page</caption><thead><tr><th scope="col">Page</th><th scope="col">Where</th><th scope="col" class="num">Words</th>${REVIEW_KINDS.map(([, label]) => `<th scope="col" class="num">${label}</th>`).join("")}<th scope="col" class="num">Question sentences that are long or possibly passive</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }

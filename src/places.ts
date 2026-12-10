@@ -129,10 +129,12 @@ export const lessonHeading = (number: number, title: string) => `L${number} · $
 
 export const sourceOf = (place: Place) => (place.line === null ? place.file : `${place.file}:${place.line}`);
 
+export const pageLink = (key: string, title?: string, text: string = key) => `<a href="#pages-${key}" data-page="${key}"${title ? ` title="${esc(title)}"` : ""}>${esc(text)}</a>`;
+
 export function where(places: Places, ref: string): string {
 	const place = places[ref];
 	if (!place) return esc(ref);
-	return `<span data-page="${pageKey(place.lesson, place.page)}" title="${esc(`${place.lessonTitle}, page ${place.page} · ${sourceOf(place)}`)}">${pageKey(place.lesson, place.page)}</span>`;
+	return pageLink(pageKey(place.lesson, place.page), `${place.lessonTitle}, page ${place.page} · ${sourceOf(place)}`);
 }
 
 export function wheres(places: Places, refs: string[]): string {
@@ -146,7 +148,7 @@ export function wheres(places: Places, refs: string[]): string {
 	}
 	return [...byLesson]
 		.sort(([a], [b]) => a - b)
-		.map(([lesson, entry]) => `<span title="${esc(entry.title)}">${[...entry.pages].sort((a, b) => a - b).map((page) => pageKey(lesson, page)).join(", ")}</span>`)
+		.map(([lesson, entry]) => `<span title="${esc(entry.title)}">${[...entry.pages].sort((a, b) => a - b).map((page) => pageLink(pageKey(lesson, page))).join(", ")}</span>`)
 		.join(", ");
 }
 

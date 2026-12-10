@@ -1,7 +1,7 @@
 import { BRACKET_REMEDY, CUES, SOLVER_CUES, MASKED_SOLVER_CUES, SPREAD_FIXES, binomialTail, type Cue, type CueFlag, type ItemCueRow, type ItemCuesView, type MaskUnavailable, type ProbeScore } from "./item-cues.ts";
 import { itemCueGuides } from "./guides.ts";
 import { generated, method, reflowTables, viewBlock } from "./modes.ts";
-import { esc, lessonTags } from "./places.ts";
+import { esc, lessonTags, pageKey, pageLink } from "./places.ts";
 
 const number = (value: number) => Number.isInteger(value) ? String(value) : value.toFixed(2);
 const probability = (p: number) => esc(p < 0.001 ? "under 0.1%" : `${(p * 100).toFixed(1)}%`);
@@ -23,7 +23,7 @@ const flagOptions = (flag: CueFlag) => `${flag.options.length === 1 ? "Option" :
 const flagText = (cue: Cue, flags: CueFlag[]) => `${sentence(CUES[cue].label)} ${flags.map(flagOptions).join("; ")}. ${esc(CUES[cue].fix)}`;
 function itemWhere(view: ItemCuesView, ref: string): string {
 	const item = view.course.items.find(item => item.ref === ref) ?? view.excluded.find(item => item.ref === ref), place = view.places[ref];
-	return `<span class="file"${place ? ` data-page="${place.lesson}.${place.page}"` : ""}>${esc(item?.label ?? ref)}${place ? ` · ${esc(place.file)}${place.line !== null ? `:${place.line}` : ""}` : ""}</span>`;
+	return `<span class="file">${place ? `${pageLink(pageKey(place.lesson, place.page), undefined, item?.label ?? ref)} · ${esc(place.file)}${place.line !== null ? `:${place.line}` : ""}` : esc(item?.label ?? ref)}</span>`;
 }
 const sources = (view: ItemCuesView, refs: string[]) => [...new Set(refs)].map(ref => itemWhere(view, ref)).join("; ") || "None";
 
