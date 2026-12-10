@@ -163,6 +163,7 @@ tbody tr:hover>*{background:color-mix(in srgb,var(--plane) 70%,transparent)}
 tbody tr[hidden]{display:none}
 .num{text-align:right}
 td.where{white-space:nowrap;color:var(--ink-2)}.channel{display:block;font-size:.75rem;color:var(--muted)}.see-also{display:block;font-size:.75rem;white-space:nowrap}
+:is(td,th) a[data-page]{display:inline-block;min-width:24px;min-height:24px;line-height:24px}
 .viz-root a[data-page],.viz-root .see-also a{text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent);text-underline-offset:.2em}
 tr[id]{scroll-margin-top:4.5rem}tbody tr:target>*,tbody tr:target>th[scope=row]{background:var(--grid)}
 .oid{display:inline-block;min-width:2.9rem;font-weight:650;font-variant-numeric:tabular-nums;color:var(--ink)}
