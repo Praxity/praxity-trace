@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { anatomy } from "../src/anatomy.ts";
-import { parseCourse } from "../src/inspect.ts";
-import { renderTrace, traceView } from "../src/trace.ts";
+import { parseCourse, type Course } from "../src/inspect.ts";
+import { languageView } from "../src/language.ts";
+import { pageRecords, renderTrace, traceView, type TraceView } from "../src/trace.ts";
 import { groupObjectives, renderAlignment, type AlignmentView } from "../src/alignment-view.ts";
 
 const objectives: AlignmentView["objectives"] = [1, 2, 4].map((lesson) => ({
@@ -57,9 +58,9 @@ test("trace objective rows retain full group tooltips, statement sources and par
 	const trace = traceView(course, anatomy(course).lessons, { alignment: { ...view, objectives: members, objectiveGroups: groupObjectives(members, overlaps) } });
 	const group = trace.rows.find((row) => row.members?.length === 2)!;
 	assert.equal(group.label, "O1, O2 · Explain lesson 1");
-	const markup = renderTrace(trace);
+	const markup = renderTrace(trace, pagesOf(course, trace));
 	assert.match(markup, /<title>O1 · Explain lesson 1\nO2 · Explain lesson 2\nWhat the group shares: Shared learning<\/title>/);
-	const table = markup.split('aria-label="Course trace objective groups"')[1]?.split("</table>")[0] ?? "";
+	const table = markup.split('aria-label="Objective groups"')[1]?.split("</table>")[0] ?? "";
 	for (const column of ["Objective", "Group", "Stated at", "Builds toward", "What the group shares"]) assert.ok(table.includes(`<th scope="col" role="columnheader">${column}</th>`));
 	const rows = [...table.matchAll(/<tr\b[^>]*>[\s\S]*?<\/tr>/g)].map((match) => match[0]);
 	const second = rows.find((row) => row.includes('class="oid">O2</span>'))!;
@@ -69,6 +70,10 @@ test("trace objective rows retain full group tooltips, statement sources and par
 	assert.match(second, /data-label="Builds toward">O4 · Explain lesson 4<\/td>/);
 	assert.match(second, /data-label="What the group shares">Shared learning<\/td>/);
 	assert.doesNotMatch(table, /rowspan/);
-	assert.match(markup, /tabindex="0" role="region" aria-label="Course trace objective groups"/);
+	assert.match(markup, /tabindex="0" role="region" aria-label="Objective groups"/);
 	assert.match(markup, /To ask for a group to be split, comment on it\./);
 });
+
+function pagesOf(course: Course, trace: TraceView) {
+	return pageRecords(trace, anatomy(course).lessons, languageView(course));
+}

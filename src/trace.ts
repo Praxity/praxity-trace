@@ -1,14 +1,17 @@
 import type { AlignmentView } from "./alignment-view.ts";
-import type { LessonAnatomy } from "./anatomy.ts";
+import { type Lane, lane, lanesFor, type LessonAnatomy } from "./anatomy.ts";
+import { duration, LANE_LABEL } from "./anatomy-view.ts";
 import type { ConceptsView } from "./concepts-view.ts";
 import type { Course } from "./inspect.ts";
+import { itemsByPage, type ItemCuesView } from "./item-cues.ts";
+import type { LanguageView } from "./language.ts";
 import { esc, pageKey, short, where, type Place } from "./places.ts";
 import { traceGuides } from "./guides.ts";
 import { legend, lessonVariants, method, viewBlock } from "./modes.ts";
 
 export type Phase = "set" | "hold" | "land";
 
-export type Symbol = "fill" | "concept" | "stated" | "taught" | "activity" | "check";
+export type Symbol = "fill" | "concept" | "stated" | "taught" | "activity" | "check" | "bar";
 
 export interface TraceColumn {
 	lesson: number;
@@ -20,8 +23,10 @@ export interface TraceColumn {
 
 export interface TraceRow {
 	label: string;
-	group: "Course" | "Concepts" | "Objectives";
+	group: "Course" | "Length" | "Blocks" | "Wording" | "Choice questions" | "Concepts" | "Objectives";
 	depth: 0 | 1;
+	scale?: "count" | "seconds";
+	empty?: string;
 	members?: Array<{ id: string; text: string; ref: string; place?: Place; parent?: { id: string; text: string } }>;
 	shared?: string[];
 	marks: Array<{ column: number; symbol: Symbol; size?: number; note: string }>;
@@ -45,7 +50,7 @@ function phaseOf(page: Course["lessons"][number]["pages"][number], first: boolea
 	return "hold";
 }
 
-const STRENGTH: Record<Symbol, number> = { stated: 0, taught: 1, activity: 2, check: 3, fill: 0, concept: 0 };
+const STRENGTH: Record<Symbol, number> = { stated: 0, taught: 1, activity: 2, check: 3, fill: 0, concept: 0, bar: 0 };
 
 export function traceView(
 	course: Course,
@@ -152,6 +157,71 @@ export function traceView(
 	return { columns, lessons, rows, pageObjectives };
 }
 
+type Limited = "long" | "passive" | "rare" | "cueToKey";
+
+export interface PageRecord {
+	lesson: number;
+	page: number;
+	title: string;
+	file: string;
+	line: number | null;
+	introduction: boolean;
+	review: boolean;
+	practice: boolean;
+	words: number;
+	seconds: number;
+	blocks: Partial<Record<Lane, number>>;
+	long: number | null;
+	passive: number | null;
+	rare: number | null;
+	itemsChecked: number | null;
+	cueToKey: number | null;
+	optionWording: number | null;
+	limits?: Partial<Record<Limited, string>>;
+}
+
+export const PAGE_LIMITS = { englishOnly: "English-only rule", source: "source page", duplicatesOnly: "only duplicate options checked; the other four patterns are English-only rules" } as const;
+
+export function pageRecords(view: TraceView, anatomy: LessonAnatomy[], language: Pick<LanguageView, "pages">, itemCues?: ItemCuesView): PageRecord[] {
+	const lanes = lanesFor(anatomy);
+	const reviews = new Map((language.pages ?? []).map((page) => [pageKey(page.lesson, page.page), page]));
+	const items = itemCues ? itemsByPage(itemCues) : new Map<string, never>();
+	const duplicatesOnly = itemCues?.course.applicability["stem-echo"] !== "Checked";
+	const role = (label: string, index: number) => view.rows.some((row) => row.group === "Course" && row.label === label && row.marks.some((mark) => mark.column === index));
+	return view.columns.map((column, index) => {
+		const key = pageKey(column.lesson, column.page);
+		const lesson = anatomy[column.lesson - 1];
+		const marks = lesson?.marks.filter((mark) => mark.page === column.page) ?? [];
+		const review = reviews.get(key);
+		const found = items.get(key);
+		const unread = review ? undefined : language.pages ? PAGE_LIMITS.source : PAGE_LIMITS.englishOnly;
+		const limits: PageRecord["limits"] = {
+			...(unread ? { long: unread, passive: unread, rare: unread } : {}),
+			...(found?.checked && duplicatesOnly ? { cueToKey: PAGE_LIMITS.duplicatesOnly } : {}),
+		};
+		return {
+			lesson: column.lesson,
+			page: column.page,
+			title: column.title,
+			file: lesson?.file ?? "",
+			line: marks.find((mark) => mark.line !== null)?.line ?? null,
+			introduction: role("Introduction", index),
+			review: role("Review and summary", index),
+			practice: role("Practice", index),
+			words: lesson?.pace.find((page) => page.number === column.page)?.words ?? 0,
+			seconds: Math.round(column.seconds),
+			blocks: Object.fromEntries(lanes.map((name) => [name, marks.filter((mark) => lane(mark) === name).length])),
+			long: review ? review.long.length : null,
+			passive: review ? review.passive.length : null,
+			rare: review ? review.rare.length : null,
+			itemsChecked: found ? found.checked : null,
+			cueToKey: found ? found.cueToKey : null,
+			optionWording: found ? found.optionWording : null,
+			...(Object.keys(limits).length ? { limits } : {}),
+		};
+	});
+}
+
 const LABEL = 260;
 const ROW = 17;
 const GROUP_GAP = 22;
@@ -171,6 +241,8 @@ function symbol(mark: TraceRow["marks"][number], x: number, y: number, cell: num
 			return `<circle class="t-taught"${at} cx="${x}" cy="${y}" r="${side / 2}">${tip}</circle>`;
 		case "stated":
 			return `<path class="t-stated"${at} d="M${x} ${y - side / 2} L${x + side / 2} ${y} L${x} ${y + side / 2} L${x - side / 2} ${y} Z">${tip}</path>`;
+		case "bar":
+			return "";
 		case "concept":
 			return `<circle class="t-concept"${at} cx="${x}" cy="${y}" r="${Math.min(8, 1.6 + 2 * Math.sqrt(mark.size ?? 1)).toFixed(1)}">${tip}</circle>`;
 	}
@@ -204,11 +276,20 @@ function traceSvg(view: TraceView, maxCell = 12): string {
 			previousGroup = row.group;
 		}
 		const cy = y + ROW / 2;
-		const label = row.label.length > 40 - row.depth * 3 ? `${row.label.slice(0, 39 - row.depth * 3)}…` : row.label;
-		const title = row.members ? [...row.members.map((member) => `${member.id} · ${member.text}`), ...(row.shared?.map((note) => `What the group shares: ${note}`) ?? [])].join("\n") : row.label;
-		body += `<g><text class="lane" x="${row.depth ? 14 : 4}" y="${cy + 4}">${esc(label)}<title>${esc(title)}</title></text>${row.group === "Course" ? `<rect class="t-track" x="${LABEL}" y="${cy - 6}" width="${view.columns.length * cell}" height="12"/>` : `<line class="t-baseline" x1="${LABEL}" x2="${LABEL + view.columns.length * cell}" y1="${cy + 0.5}" y2="${cy + 0.5}"/>`}${row.marks
+		const peak = Math.max(0, ...row.marks.map((mark) => mark.size ?? 0));
+		const amount = (value: number) => (row.scale === "seconds" ? duration(value) : String(value));
+		const full = row.scale && peak ? `${row.label}, up to ${amount(peak)}` : row.label;
+		const label = full.length > 40 - row.depth * 3 ? `${full.slice(0, 39 - row.depth * 3)}…` : full;
+		const title = row.members ? [...row.members.map((member) => `${member.id} · ${member.text}`), ...(row.shared?.map((note) => `What the group shares: ${note}`) ?? [])].join("\n") : full;
+		const track = row.group === "Course" ? `<rect class="t-track" x="${LABEL}" y="${cy - 6}" width="${view.columns.length * cell}" height="12"/>` : `<line class="t-baseline" x1="${LABEL}" x2="${LABEL + view.columns.length * cell}" y1="${(row.scale ? cy + 6 : cy) + 0.5}" y2="${(row.scale ? cy + 6 : cy) + 0.5}"/>`;
+		const note = row.empty ? `<text class="lane-note" x="${LABEL + 4}" y="${cy + 4}">${esc(row.empty)}</text>` : "";
+		body += `<g><text class="lane" x="${row.depth ? 14 : 4}" y="${cy + 4}">${esc(label)}<title>${esc(title)}</title></text>${row.empty ? note : track}${row.marks
 			.map((mark) => {
 				const column = view.columns[mark.column];
+				if (mark.symbol === "bar") {
+					const height = Math.max(1.5, ((mark.size ?? 0) / Math.max(1, peak)) * 12);
+					return `<rect class="t-bar" data-page="${column?.lesson}.${column?.page}" x="${x(mark.column) - cell / 2 + 0.5}" y="${cy + 6 - height}" width="${Math.max(1, cell - 1)}" height="${height}"><title>${esc(`${row.label}: ${amount(mark.size ?? 0)}`)}\n${esc(column?.title ?? "")}</title></rect>`;
+				}
 				const note = mark.note && mark.note !== column?.title ? `\n${esc(mark.note)}` : "";
 				const what = mark.symbol === "concept" ? (mark.size === 1 ? "New concept" : `${mark.size} new concepts`) : row.label;
 				const title = `${esc(what)}${note}`;
@@ -225,39 +306,97 @@ function traceSvg(view: TraceView, maxCell = 12): string {
 			return `<line class="page" x1="${x0}" x2="${x0}" y1="${top - 8}" y2="${height}"/><text class="page-label" x="${x0 + 3}" y="14">L${view.columns[lesson.start]?.lesson ?? ""}<title>${esc(lesson.title)}</title></text>`;
 		})
 		.join("");
-	return `<div class="scroll" tabindex="0" role="region" aria-label="Course trace grid"><svg width="${LABEL + view.columns.length * cell + 12}" height="${height}" role="img" aria-label="Course trace across ${view.columns.length} pages and ${view.rows.length} rows. Table mode has every value.">${lessons}${body}</svg></div>`;
+	return `<div class="scroll" tabindex="0" role="region" aria-label="Pages chart"><svg width="${LABEL + view.columns.length * cell + 12}" height="${height}" role="img" aria-label="Pages chart across ${view.columns.length} pages and ${view.rows.length} lanes. Table mode has every value.">${lessons}${body}</svg></div>`;
 }
 
 export const traceReviews = (view: TraceView) => ({ groups: view.rows.some((row) => Boolean(row.members?.length)), concepts: view.rows.some((row) => row.group === "Concepts") });
 
-export function renderTrace(view: TraceView): string {
+type PageColumn = { head: string; cell: (page: PageRecord, index: number) => string; num?: true };
+
+const count = (value: number | null, reason?: string) => (value === null ? (reason ? `Not checked: ${esc(reason)}` : "") : String(value));
+
+function pageLanes(view: TraceView, pages: PageRecord[]): TraceView {
+	const lanes = Object.keys(pages[0]?.blocks ?? {}) as Lane[];
+	const englishOnly = pages.length > 0 && pages.every((page) => page.limits?.long === PAGE_LIMITS.englishOnly);
+	const hasItems = pages.some((page) => page.itemsChecked !== null);
+	const bars = (label: string, group: TraceRow["group"], value: (page: PageRecord) => number | null, scale: TraceRow["scale"] = "count", empty?: string): TraceRow => ({
+		label, group, depth: 0, scale, ...(empty ? { empty } : {}),
+		marks: empty ? [] : pages.flatMap((page, column) => { const size = value(page); return size ? [{ column, symbol: "bar" as const, size, note: "" }] : []; }),
+	});
+	const wording = englishOnly ? `Not checked: ${PAGE_LIMITS.englishOnly}` : undefined;
+	const added: TraceRow[] = [
+		bars("Words", "Length", (page) => page.words),
+		bars("Time, estimated", "Length", (page) => page.seconds, "seconds"),
+		...lanes.map((name) => bars(LANE_LABEL[name], "Blocks", (page) => page.blocks[name] ?? 0)),
+		bars("Long sentences", "Wording", (page) => page.long, "count", wording),
+		bars("Possible passive patterns", "Wording", (page) => page.passive, "count", wording),
+		bars("Rare words without a tooltip", "Wording", (page) => page.rare, "count", wording),
+		...(hasItems ? [
+			bars("Items checked", "Choice questions", (page) => page.itemsChecked),
+			bars(cueHead(pages), "Choice questions", (page) => page.cueToKey),
+			bars("Items with option wording to review", "Choice questions", (page) => page.optionWording),
+		] : []),
+	];
+	const course = view.rows.filter((row) => row.group === "Course");
+	return { ...view, rows: [...course, ...added, ...view.rows.filter((row) => row.group !== "Course")] };
+}
+
+const cueHead = (pages: PageRecord[]) => (pages.some((page) => page.limits?.cueToKey) ? "Items with a cue to the key (duplicate options only)" : "Items with a cue to the key");
+
+function pagesTable(view: TraceView, pages: PageRecord[], partial: boolean): string {
+	const ids = (items: string[] | undefined) => esc([...new Set(items ?? [])].join(", "));
+	const reviews = traceReviews(view);
+	const lanes = Object.keys(pages[0]?.blocks ?? {}) as Lane[];
+	const has = (key: "introduction" | "review" | "practice") => (page: PageRecord) => (page[key] ? "Yes" : "");
+	const columns: PageColumn[] = [
+		{ head: "Introduction", cell: has("introduction") },
+		{ head: "Review and summary", cell: has("review") },
+		{ head: "Practice", cell: has("practice") },
+		{ head: "Words", cell: (page) => String(page.words), num: true },
+		{ head: "Time, estimated (s)", cell: (page) => String(page.seconds), num: true },
+		...lanes.map((name): PageColumn => ({ head: LANE_LABEL[name], cell: (page) => String(page.blocks[name] ?? 0), num: true })),
+		{ head: "Long sentences", cell: (page) => count(page.long, page.limits?.long), num: true },
+		{ head: "Possible passive patterns", cell: (page) => count(page.passive, page.limits?.passive), num: true },
+		{ head: "Rare words without a tooltip", cell: (page) => count(page.rare, page.limits?.rare), num: true },
+		...(pages.some((page) => page.itemsChecked !== null) ? [
+			{ head: "Items checked", cell: (page: PageRecord) => count(page.itemsChecked), num: true as const },
+			{ head: esc(cueHead(pages)), cell: (page: PageRecord) => count(page.cueToKey), num: true as const },
+			{ head: "Items with option wording to review", cell: (page: PageRecord) => count(page.optionWording), num: true as const },
+		] : []),
+		...(reviews.concepts ? [{ head: "New concepts", cell: (_: PageRecord, index: number) => esc(view.rows.find((row) => row.group === "Concepts")?.marks.find((mark) => mark.column === index)?.note ?? "") }] : []),
+		...(reviews.groups ? [
+			{ head: "Objectives stated", cell: (_: PageRecord, index: number) => ids(view.pageObjectives?.[index]?.stated) },
+			{ head: "Objectives taught", cell: (_: PageRecord, index: number) => ids(view.pageObjectives?.[index]?.instructed) },
+			{ head: "Objectives practised", cell: (_: PageRecord, index: number) => ids(view.pageObjectives?.[index]?.activities) },
+			{ head: "Objectives checked", cell: (_: PageRecord, index: number) => ids(view.pageObjectives?.[index]?.checks) },
+		] : []),
+	];
+	const rows = pages.map((page, index) => `<tr data-lesson="${page.lesson}"><th scope="row" data-sort="${index + 1}"><span data-page="${pageKey(page.lesson, page.page)}">${pageKey(page.lesson, page.page)}</span> ${esc(page.title)}<span class="channel">${esc(page.line === null ? page.file : `${page.file}:${page.line}`)}</span></th>${columns.map((column) => `<td${column.num ? ` class="num"` : ""}>${column.cell(page, index)}</td>`).join("")}</tr>`).join("");
+	return `<div class="table-wrap" tabindex="0" role="region" aria-label="Every page"><table class="blocks trace-table pages-table"><caption class="sr">Every page</caption><thead><tr><th scope="col">Page</th>${columns.map((column) => `<th scope="col"${column.num ? ` class="num"` : ""}>${column.head}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+export function renderTrace(view: TraceView, pages: PageRecord[], partial = false): string {
 	const cell = (text: string) => `<td>${esc(text)}</td>`;
 	const groups = view.rows.filter((row) => row.members?.length);
-	const objectiveTable = groups.length ? `<p class="chart-title">Objective groups</p><div class="table-wrap" tabindex="0" role="region" aria-label="Course trace objective groups"><table class="blocks trace-table objective-groups"><caption class="sr">Course trace objective groups</caption><thead><tr><th scope="col">Objective</th><th scope="col">Group</th><th scope="col">Stated at</th><th scope="col">Builds toward</th><th scope="col">What the group shares</th></tr></thead><tbody>${groups.flatMap((row) => row.members!.map((member, index) => `<tr data-lesson="${member.place?.lesson ?? ""}"${index === 0 ? ' class="group-start"' : ""}><th scope="row"><span class="group-member"><span class="oid">${esc(member.id)}</span><span>${esc(member.text)}</span></span></th>${cell(row.members!.map((item) => item.id).join(", "))}<td>${where(member.place ? { [member.ref]: member.place } : {}, member.ref)}</td>${cell(member.parent ? `${member.parent.id} · ${member.parent.text}` : "")}${cell(row.shared?.join(" ") ?? "")}</tr>`)).join("")}</tbody></table></div>` : "";
-	const table = `<div class="table-wrap" tabindex="0" role="region" aria-label="Course trace by page"><table class="blocks trace-table"><caption class="sr">Course trace by page</caption><thead><tr><th scope="col">Page</th><th scope="col">Page title</th><th scope="col">Introduction</th><th scope="col">Review and summary</th><th scope="col">Practice</th><th scope="col">New concepts</th><th scope="col">Objectives stated</th><th scope="col">Instruction</th><th scope="col">Activities</th><th scope="col">Knowledge checks</th></tr></thead><tbody>${view.columns.map((column, index) => {
-		const has = (label: string) => view.rows.some((row) => row.label === label && row.marks.some((mark) => mark.column === index));
-		const concepts = view.rows.find((row) => row.group === "Concepts")?.marks.find((mark) => mark.column === index)?.note ?? "";
-		const links = view.pageObjectives?.[index];
-		const ids = (items: string[] | undefined) => [...new Set(items ?? [])].join(", ");
-		return `<tr data-lesson="${column.lesson}"><th scope="row">${pageKey(column.lesson, column.page)}</th>${cell(column.title)}${cell(has("Introduction") ? "Yes" : "")}${cell(has("Review and summary") ? "Yes" : "")}${cell(has("Practice") ? "Yes" : "")}${cell(concepts)}${cell(ids(links?.stated))}${cell(ids(links?.instructed))}${cell(ids(links?.activities))}${cell(ids(links?.checks))}</tr>`;
-	}).join("")}</tbody></table></div>`;
+	const objectiveTable = groups.length ? `<p class="chart-title">Objective groups</p><div class="table-wrap" tabindex="0" role="region" aria-label="Objective groups"><table class="blocks trace-table objective-groups"><caption class="sr">Objective groups</caption><thead><tr><th scope="col">Objective</th><th scope="col">Group</th><th scope="col">Stated at</th><th scope="col">Builds toward</th><th scope="col">What the group shares</th></tr></thead><tbody>${groups.flatMap((row) => row.members!.map((member, index) => `<tr data-lesson="${member.place?.lesson ?? ""}"${index === 0 ? ' class="group-start"' : ""}><th scope="row"><span class="group-member"><span class="oid">${esc(member.id)}</span><span>${esc(member.text)}</span></span></th>${cell(row.members!.map((item) => item.id).join(", "))}<td>${where(member.place ? { [member.ref]: member.place } : {}, member.ref)}</td>${cell(member.parent ? `${member.parent.id} · ${member.parent.text}` : "")}${cell(row.shared?.join(" ") ?? "")}</tr>`)).join("")}</tbody></table></div>` : "";
 	const keys: Array<[Symbol, string]> = [["stated", "Objective stated"], ["taught", "Instruction"], ["activity", "Activity"], ["check", "Knowledge check"]];
 	const items = keys.filter(([symbol]) => view.rows.some((row) => row.marks.some((mark) => mark.symbol === symbol))).map(([symbol, label]): [string, string] => [`t-${symbol}`, label]);
 	const lessonNumbers = [...new Set(view.columns.map((column) => column.lesson))];
-	const chart = `${items.length ? legend(items) : ""}${lessonVariants(lessonNumbers, (lesson) => (lesson === null ? traceSvg(view) : traceSvg(lessonTrace(view, lesson), 24)))}`;
+	const charted = pageLanes(view, pages);
+	const chart = `${items.length ? legend(items) : ""}${lessonVariants(lessonNumbers, (lesson) => (lesson === null ? traceSvg(charted) : traceSvg(lessonTrace(charted, lesson), 24)))}`;
 	const reviews = traceReviews(view), hasConcepts = reviews.concepts;
-	const empty = [...(hasConcepts ? [] : ["New concepts"]), ...(groups.length ? [] : ["Objectives stated", "Instruction", "Activities", "Knowledge checks"])];
 	const missing = [...(hasConcepts ? [] : ["no concepts review"]), ...(groups.length ? [] : ["no objective groups from an alignment review"])];
-	const chartRows = missing.length > 1 ? "the chart shows only the Course rows" : hasConcepts ? "the chart has no objective rows" : "the chart has no New concepts row";
-	const emptyNote = empty.length ? `<p class="rule">This report has ${missing.join(" and ")}, so ${chartRows}, and the ${empty.length > 1 ? `${empty.slice(0, -1).join(", ")} and ${empty.at(-1)} columns are` : `${empty[0]} column is`} empty in Table mode. Your AI assistant can run ${missing.length > 1 ? "these reviews" : "this review"} with Trace.</p>` : "";
+	const absent = [...(hasConcepts ? [] : ["new concepts"]), ...(groups.length ? [] : ["objectives"])];
+	const emptyNote = missing.length ? `<p class="rule">This report has ${missing.join(" and ")}, so Pages shows no ${absent.join(" or ")}. Your AI assistant can run ${missing.length > 1 ? "these reviews" : "this review"} with Trace.</p>` : "";
+	const coverage = partial ? `<p class="rule">Words, blocks and times count only the text Trace could read (see <a href="#coverage">coverage note</a>).</p>` : "";
 	return `<section aria-labelledby="trace">
-${viewBlock({ readings: traceGuides(reviews), id: "trace", level: 2, headingId: "trace", title: "Course trace", question: groups.length ? "Where is each objective stated, taught, practised and checked?" : "Which pages introduce lessons, give practice and review?", lead: `${emptyNote}${method(`<p class="rule">Each column is one page. The Course rows mark each page's role:</p><ul class="rule"><li>Introduction: each lesson's first page, and pages that state objectives or orient learners.</li><li>Review and summary: review, reflection and summary pages.</li><li>Practice: pages with a knowledge check or activity.</li></ul><p class="rule">Objective rows come from the alignment review. A model groups the objectives and links each group to the instruction, activities and checks that serve it, so groups and links are interpretations.</p><ul class="rule"><li>Each objective group has one row. An indented group builds toward the group above it.</li><li>A page shows one mark per objective group. When the page has several, the chart shows the first of: knowledge check, activity, instruction, objective stated.</li><li>The table lists every objective link, each group's members and where each objective is stated.</li></ul>${groups.length ? `<p class="rule">To ask for a group to be split, comment on it.</p>` : ""}`)}`, chart, table: `${table}${objectiveTable}` })}
+${viewBlock({ readings: traceGuides(reviews), id: "trace", level: 2, headingId: "trace", title: "Pages", question: groups.length ? "What is on each page, and where is each objective stated, taught, practised and checked?" : "What is on each page?", lead: `${coverage}${emptyNote}${method(`<p class="rule">Each column in Chart mode, and each row in Table mode, is one page. The lanes are:</p><ul class="rule"><li>Course: each page's role. Introduction marks each lesson's first page and pages that state objectives or orient learners. Review and summary marks review, reflection and summary pages. Practice marks pages with a knowledge check or activity.</li><li>Length: on-screen words, and the estimated time, the longer of reading time at 238 words a minute and narration time, as in Pace.</li><li>Blocks: blocks by what learners do, as in Anatomy.</li><li>Wording: the three counts from Sentences to review by page. Source pages are not counted.</li><li>Choice questions: the items Item cues checked, the items with at least one of the five patterns that can point to the key, and the items with either option-wording pattern.</li></ul><p class="rule">Each bar is scaled to the highest page in its lane, which the lane label gives. In Table mode an empty cell means the count doesn't apply, such as item counts on a page with no choice question.</p><p class="rule">Objective rows come from the alignment review. A model groups the objectives and links each group to the instruction, activities and checks that serve it, so groups and links are interpretations.</p><ul class="rule"><li>Each objective group has one row. An indented group builds toward the group above it.</li><li>A page shows one mark per objective group. When the page has several, the chart shows the first of: knowledge check, activity, instruction, objective stated.</li><li>The table lists every objective link, each group's members and where each objective is stated.</li></ul>${groups.length ? `<p class="rule">To ask for a group to be split, comment on it.</p>` : ""}`)}`, chart, table: `${pagesTable(view, pages, partial)}${objectiveTable}` })}
 </section>`;
 }
 
 export const TRACE_STYLE = `
 svg .group-label{font-weight:600;fill:var(--ink)}
-svg .t-track{fill:var(--grid);opacity:.55}svg .t-baseline{stroke:var(--grid)}
+svg .t-track{fill:var(--grid);opacity:.55}svg .t-baseline{stroke:var(--grid)}svg .t-bar{fill:var(--bar)}svg .lane-note{fill:var(--muted);font-size:11px}
 svg .t-fill{fill:var(--accent);shape-rendering:crispEdges}svg .t-track{shape-rendering:crispEdges}svg .t-concept{fill:var(--ink-2);stroke:var(--surface);stroke-width:1}
 svg .t-check{fill:var(--accent)}svg .t-activity{fill:none;stroke:var(--accent);stroke-width:1.5}
 svg .t-taught{fill:none;stroke:var(--ink);stroke-width:1.5}svg .t-stated{fill:none;stroke:var(--muted);stroke-width:1.5}
@@ -265,4 +404,5 @@ svg .t-taught{fill:none;stroke:var(--ink);stroke-width:1.5}svg .t-stated{fill:no
 .key.t-check{background:var(--accent)}.key.t-activity{border:1.5px solid var(--accent)}
 .key.t-taught{border:1.5px solid var(--ink);border-radius:50%}.key.t-stated{border:1.5px solid var(--muted);transform:rotate(45deg) scale(.8)}
 .trace-table th,.trace-table td{vertical-align:top}.trace-table th[scope=row]{white-space:nowrap}.trace-table td{overflow-wrap:anywhere}.objective-groups th[scope=row]{white-space:normal}
+.pages-table th[scope=row]{position:sticky;left:0;z-index:1;background:var(--surface);white-space:normal;min-width:11rem;max-width:16rem}.pages-table thead th{vertical-align:bottom;min-width:5.5rem}.pages-table thead th:first-child{position:sticky;left:0;z-index:2;background:var(--surface)}
 `;

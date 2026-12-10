@@ -48,6 +48,13 @@ export function roleOf(block: { type: string; data?: Record<string, unknown> }):
 	return block.data?.layout === "slides" || flips ? "explore" : "text";
 }
 
+export const LANES = ["text", "media", "explore", "activity", "check", "unknown"] as const;
+export type Lane = (typeof LANES)[number];
+export const lanesFor = (lessons: LessonAnatomy[]): Lane[] => LANES.filter(lane => lane !== "unknown" || lessons.some(lesson => lesson.marks.some(mark => mark.knowledgeCheck === null)));
+export function lane(mark: Mark): Lane {
+	return mark.knowledgeCheck === null ? "unknown" : mark.knowledgeCheck ? "check" : mark.role === "response" ? "activity" : mark.role;
+}
+
 export interface Mark {
 	ref?: string;
 	sourceRef?: string;

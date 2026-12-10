@@ -1,12 +1,10 @@
-import { type LessonAnatomy, READING_WPM, type Rhythm, type Stretch } from "./anatomy.ts";
+import { type Lane, lane, lanesFor, type LessonAnatomy, READING_WPM, type Rhythm, type Stretch } from "./anatomy.ts";
 import { absence, generated, legend, lessonVariants, method, segmented, viewBlock } from "./modes.ts";
 import { esc, lessonHeading, pageKey } from "./places.ts";
 
 type Shape = { anatomy: LessonAnatomy[]; rhythm: Rhythm; speakingWpm: number };
 
-const LANES = ["text", "media", "explore", "activity", "check", "unknown"] as const;
-const lanesFor = (lessons: LessonAnatomy[]) => LANES.filter(lane => lane !== "unknown" || lessons.some(lesson => lesson.marks.some(mark => mark.knowledgeCheck === null)));
-const LANE_LABEL: Record<(typeof LANES)[number], string> = {
+export const LANE_LABEL: Record<Lane, string> = {
 	unknown: "Activity or check",
 	text: "Text",
 	media: "Media",
@@ -14,7 +12,7 @@ const LANE_LABEL: Record<(typeof LANES)[number], string> = {
 	activity: "Activity",
 	check: "Knowledge check",
 };
-const LANE_HELP: Record<(typeof LANES)[number], string> = {
+const LANE_HELP: Record<Lane, string> = {
 	unknown: "Trace could not find whether this has a right answer, so it may be an activity or a knowledge check.",
 	text: "Text read on screen: paragraphs, lists, tables, notes, quotes, code, visible cards and sequences.",
 	media: "Images, video, audio, charts and embedded documents.",
@@ -23,11 +21,8 @@ const LANE_HELP: Record<(typeof LANES)[number], string> = {
 	check: "A question with a right answer.",
 };
 const partialInput = (lessons: LessonAnatomy[]) => lessons.some(lesson => lesson.pace.some(page => page.measurementStatus === "partial"));
-const laneHelp = (role: (typeof LANES)[number], partial: boolean) => role === "unknown" && partial ? `May be an activity or a knowledge check. ${absence(true, "", "A right answer was", "text")}.` : LANE_HELP[role];
-const laneHeading = (role: (typeof LANES)[number], partial: boolean) => `<abbr class="defined" tabindex="0" title="${esc(laneHelp(role, partial))}">${LANE_LABEL[role]}</abbr>${role === "unknown" && partial ? ` <span class="file">(Trace can't tell which; see <a href="#coverage">coverage note</a>)</span>` : ""}`;
-function lane(mark: LessonAnatomy["marks"][number]): (typeof LANES)[number] {
-	return mark.knowledgeCheck === null ? "unknown" : mark.knowledgeCheck ? "check" : mark.role === "response" ? "activity" : mark.role;
-}
+const laneHelp = (role: Lane, partial: boolean) => role === "unknown" && partial ? `May be an activity or a knowledge check. ${absence(true, "", "A right answer was", "text")}.` : LANE_HELP[role];
+const laneHeading = (role: Lane, partial: boolean) => `<abbr class="defined" tabindex="0" title="${esc(laneHelp(role, partial))}">${LANE_LABEL[role]}</abbr>${role === "unknown" && partial ? ` <span class="file">(Trace can't tell which; see <a href="#coverage">coverage note</a>)</span>` : ""}`;
 
 function rhythmNote({ withoutAction, textOnly, generatedBy }: Rhythm, partial: boolean): string {
 	const page = (lesson: number, number: number) => `<span data-page="${pageKey(lesson, number)}">${pageKey(lesson, number)}</span>`;

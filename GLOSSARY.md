@@ -79,8 +79,12 @@ What learners actually did, from tracked results. Out of scope for now.
 ## Output
 
 **View**:
-One chart or table answering one design question. Structure contains Anatomy and Pace. Course trace includes objective groups, with every member, statement location and parent objective in Table mode.
+One chart or table answering one design question. Structure contains Anatomy and Pace. Pages, which view links call `trace`, includes objective groups, with every member, statement location and parent objective in Table mode.
 _Avoid_: dashboard, widget
+
+**Pages**:
+The view with one row per page in Table mode and one column per page in Chart mode. It gathers each page's role, words, estimated time, blocks by what learners do, the three counts from Sentences to review by page and the item-cue counts. A cell is a number when measured, empty when the count doesn't apply to the page, and "Not checked" with a reason when the rule couldn't run.
+_Avoid_: Course trace, page summary
 
 **Mark**:
 One visual element of a view that stands for course content and carries a source pointer.

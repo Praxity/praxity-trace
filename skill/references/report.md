@@ -4,7 +4,9 @@ Reference for reading `report.json` and `report.html`. Steps live in [the skill]
 
 ## Views and input coverage
 
-Structure contains Anatomy and Pace. Objective groups belong to the Course trace view, which view links call `trace`; its Table mode lists all members, where each objective is stated and what it builds toward.
+Structure contains Anatomy and Pace. Objective groups belong to the Pages view, which view links call `trace`; its Table mode lists all members, where each objective is stated and what it builds toward.
+
+`pages[]` holds one record per page, in course order: `lesson`, `page`, `title`, the source pointer `file` and `line` (the page's first block), the page roles `introduction`, `review` and `practice`, `words`, `seconds` (the longer of reading and narration time), `blocks` (counts by what learners do, keyed as in Anatomy), `long`, `passive` and `rare` (from Sentences to review by page), and `itemsChecked`, `cueToKey` and `optionWording` (from Item cues). A count is `null` when it doesn't apply, such as item counts on a page with no choice question, or when its rule couldn't run; `limits` then names the reason for that field. `limits.cueToKey` on a number means only duplicate options were checked. The record has no totals; read each count on its own.
 
 Schema 1's text projection is partial. Earlier schema 1 output has no correctness or scoring; projection 2 supplies authored correctness and scoring separately. Narration times are script estimates; stored sidecar endpoints don't establish full-file duration. Studio refs are snapshot addresses, so find content through Trace source pointers and the lesson line ranges. Schema 0, from older Studio builds' plain `praxity inspect <course-dir>`, is still accepted.
 
