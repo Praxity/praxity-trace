@@ -504,7 +504,9 @@ test("sentences to review by page count long sentences, possible passives in pro
 	const rows = [["1.1", "Opening forms", "103", "1", "2", "2", "0"], ["1.2", "Check", "13", "0", "1", "0", "1"], ["1.3", "Wrap-up", "0", "0", "0", "0", "0"]];
 	assert.deepEqual(lessonRows(rendered, "Sentences to review by page", 1), rows);
 	assert.equal(renderSentences(JSON.parse(JSON.stringify(measured))), rendered);
-	assert.match(rendered, /Most on one page, long sentences: 1\.1 Opening forms \(1\)/);
+	assert.match(rendered, /Most on one page, long sentences: Opening forms \(1\); possible passive patterns: Opening forms \(2\)/);
+	assert.match(rendered, /<title>Opening forms: 1 long sentence<\/title>/);
+	assert.match(rendered, /<title>Opening forms: 2 possible passive patterns<\/title>/);
 	const french = languageView(build(true, "fr"));
 	assert.equal(french.pages, null);
 	assert.doesNotMatch(renderSentences(french), /data-view="page-review"/);

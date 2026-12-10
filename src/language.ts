@@ -782,9 +782,9 @@ function acronymTable(view: LanguageView): string {
 }
 
 const REVIEW_KINDS = [
-	["long", "Long sentences"],
-	["passive", "Possible passive patterns"],
-	["rare", "Rare words without a tooltip"],
+	["long", "Long sentences", "long sentence"],
+	["passive", "Possible passive patterns", "possible passive pattern"],
+	["rare", "Rare words without a tooltip", "rare word without a tooltip"],
 ] as const;
 
 const reviewCount = (page: PageReview, kind: (typeof REVIEW_KINDS)[number][0]) => page[kind].length;
@@ -801,7 +801,7 @@ function pageReviewChart(view: LanguageView, pages: PageReview[]): string {
 	const max = Math.max(1, most);
 	const height = top + REVIEW_KINDS.length * band + 24;
 	let marks = "";
-	REVIEW_KINDS.forEach(([kind, label], row) => {
+	REVIEW_KINDS.forEach(([kind, label, one], row) => {
 		const base = top + (row + 1) * band - 6;
 		marks += `<text class="lane" x="0" y="${base - 4}">${label}</text><line class="grid" x1="${left}" x2="${width - 8}" y1="${base}" y2="${base}"/>`;
 		pages.forEach((page, index) => {
@@ -809,7 +809,7 @@ function pageReviewChart(view: LanguageView, pages: PageReview[]): string {
 			if (!value) return;
 			const h = ((band - 12) * value) / max;
 			const ref = page[kind][0]?.ref ?? page.ref;
-			marks += `<rect class="page-review-bar" data-page="${page.lesson}.${page.page}"${ref ? ` data-ref="${esc(ref)}"` : ""} x="${(left + index * step + 1).toFixed(1)}" y="${(base - h).toFixed(1)}" width="${(step - 2).toFixed(1)}" height="${h.toFixed(1)}"><title>${esc(`${page.lesson}.${page.page} ${page.title}: ${value} ${label.toLowerCase()}`)}</title></rect>`;
+			marks += `<rect class="page-review-bar" data-page="${page.lesson}.${page.page}"${ref ? ` data-ref="${esc(ref)}"` : ""} x="${(left + index * step + 1).toFixed(1)}" y="${(base - h).toFixed(1)}" width="${(step - 2).toFixed(1)}" height="${h.toFixed(1)}"><title>${esc(`${page.title}: ${value} ${value === 1 ? one : label.toLowerCase()}`)}</title></rect>`;
 		});
 	});
 	let lastLesson = 0;
@@ -845,7 +845,7 @@ function pageReviewLists(view: LanguageView, pages: PageReview[]): string {
 function pageReviewLead(pages: PageReview[]): string {
 	const peaks = REVIEW_KINDS.flatMap(([kind, label]) => {
 		const top = [...pages].sort((a, b) => reviewCount(b, kind) - reviewCount(a, kind))[0];
-		return top && reviewCount(top, kind) ? [`${label.toLowerCase()}: ${top.lesson}.${top.page} ${esc(top.title)} (${reviewCount(top, kind)})`] : [];
+		return top && reviewCount(top, kind) ? [`${label.toLowerCase()}: ${esc(top.title)} (${reviewCount(top, kind)})`] : [];
 	});
 	return peaks.length ? `<p class="rule">Most on one page, ${peaks.join("; ")}.</p>` : `<p class="rule">No page has long sentences, possible passive patterns or rare words without a tooltip.</p>`;
 }
