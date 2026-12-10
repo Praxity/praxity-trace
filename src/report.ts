@@ -164,7 +164,7 @@ tbody tr[hidden]{display:none}
 .num{text-align:right}
 td.where{white-space:nowrap;color:var(--ink-2)}.channel{display:block;font-size:.75rem;color:var(--muted)}.see-also{display:block;font-size:.75rem;white-space:nowrap}
 .viz-root a[data-page],.viz-root .see-also a{text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent);text-underline-offset:.2em}
-tbody tr:target>*,tbody tr:target>th[scope=row]{background:var(--grid)}
+tr[id]{scroll-margin-top:4.5rem}tbody tr:target>*,tbody tr:target>th[scope=row]{background:var(--grid)}
 .oid{display:inline-block;min-width:2.9rem;font-weight:650;font-variant-numeric:tabular-nums;color:var(--ink)}
 .group-member{display:grid;grid-template-columns:2.9rem minmax(0,1fr);align-items:baseline}.group-member .oid{min-width:0}
 .composition tbody th{min-width:14rem}.composition td.num{white-space:nowrap}.composition .bar{display:inline-block;height:8px;margin-right:.5rem;vertical-align:0;background:var(--bar);border-radius:1px;min-width:1px}
@@ -317,10 +317,16 @@ function show(el: Element, event?: PointerEvent) {
     }
   }
   if (!tip.childNodes.length) return hide(true);
+  tip.style.maxHeight = '';
   tip.hidden = false;
-  el.setAttribute('aria-describedby', tip.id);
   const rect = el.getBoundingClientRect();
   const atPointer = event && rect.height > 48;
+  const room = atPointer ? window.innerHeight - 16 : Math.max(window.innerHeight - rect.bottom, rect.top) - 16;
+  if (tip.offsetHeight > room) {
+    if (room < 48) return hide(true);
+    tip.style.maxHeight = room + 'px';
+  }
+  el.setAttribute('aria-describedby', tip.id);
   const left = atPointer ? event.clientX + 14 : rect.left;
   const top = atPointer ? event.clientY + 14 : rect.bottom + 8;
   tip.style.left = Math.max(8, Math.min(left, window.innerWidth - tip.offsetWidth - 8)) + 'px';
@@ -378,7 +384,7 @@ function reveal(target: HTMLElement) {
   const row = target.closest('tr');
   const lesson = row?.hidden ? view?.querySelector<HTMLInputElement>(':scope > .view-head .lesson-filter input[value="' + row.dataset.lesson + '"]') : null;
   if (lesson) { lesson.checked = true; lesson.dispatchEvent(new Event('change')); (document.activeElement as HTMLElement | null)?.blur(); }
-  if (input) { input.checked = true; requestAnimationFrame(() => { sizeTables(); target.scrollIntoView(target.matches('tr') ? { block: 'center' } : undefined); }); }
+  if (input) { input.checked = true; requestAnimationFrame(() => { sizeTables(); target.scrollIntoView(target.matches('tr') && target.getBoundingClientRect().height < window.innerHeight / 3 ? { block: 'center' } : undefined); }); }
 }
 links.forEach((link, index) => link.addEventListener('click', () => { const heading = headings[index]; if (heading) reveal(heading); }));
 document.addEventListener('click', event => {
@@ -386,6 +392,12 @@ document.addEventListener('click', event => {
   const target = link && !link.closest('.views') ? document.getElementById(link.hash.slice(1)) : null;
   if (target?.matches('tr')) reveal(target);
 });
+const fromHash = () => {
+  const target = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+  if (target?.matches('tr')) reveal(target);
+};
+window.addEventListener('hashchange', fromHash);
+fromHash();
 function currentSection() {
   let current = 0;
 	const narrow = matchMedia('(max-width:50rem)').matches;

@@ -12,7 +12,7 @@ export interface ObjectiveLevels {
 import { type AlignmentAnswer, type Channel, type Performance, type Purpose } from "./alignment.ts";
 
 import type { Course } from "./inspect.ts";
-import { buildPlaces, clip, courseAxis, esc, type LessonSpan, locateBlocks, pageKey, type Places, short, sourceOf, wheres } from "./places.ts";
+import { buildPlaces, clip, courseAxis, esc, type LessonSpan, locateBlocks, pageKey, pageLink, type Places, short, sourceOf, wheres } from "./places.ts";
 import { absence, generated, generatedSummary, legend, method, sectionHead, segmented, viewBlock } from "./modes.ts";
 
 export interface AlignmentView {
@@ -139,9 +139,9 @@ export function alignmentView(course: Course, answer: AlignmentAnswer): Alignmen
 }
 
 const PURPOSE_LABEL = { knowledge: "Knowledge check", reflection: "Online activity", worksheet: "Worksheet activity" } as const;
-const plainLocation = (view: AlignmentView, ref: string) => {
+const pageAt = (view: AlignmentView, ref: string) => {
 	const place = view.places[ref];
-	return place ? pageKey(place.lesson, place.page) : esc(ref);
+	return place ? pageLink(pageKey(place.lesson, place.page)) : esc(ref);
 };
 
 const lessonsForRefs = (view: AlignmentView, refs: string[]) =>
@@ -203,13 +203,13 @@ function evidenceTable(view: AlignmentView): string {
 	const rows = [...view.objectiveGroups.map((group) => ({
 		lessons: groupLessons(view, group),
 		label: group.members.map((objective) => `<span class="group-member"><span class="oid">${esc(objective.id)}</span><span class="otext">${esc(objective.text)}</span></span>`).join(""),
-		stated: group.members.map((objective) => `<span class="group-member"><span class="oid">${esc(objective.id)}</span>${plainLocation(view, objective.ref)}</span>`).join(""),
+		stated: group.members.map((objective) => `<span class="group-member"><span class="oid">${esc(objective.id)}</span>${pageAt(view, objective.ref)}</span>`).join(""),
 		has: (activity: AlignmentView["activities"][number]) => group.members.some((objective) => activity.objectives.includes(objective.id)),
 	})), ...(view.activities.some((activity) => activity.objectives.length === 0) ? [{ lessons: lessonsForRefs(view, view.activities.filter((activity) => activity.objectives.length === 0).map((activity) => activity.ref)), label: absence(view.partial, "No stated objective", "A linked stated objective was"), stated: "", has: (activity: AlignmentView["activities"][number]) => activity.objectives.length === 0 }] : [])];
 	const kinds = ["knowledge", "reflection", "worksheet"] as const;
 	return `<div class="table-wrap" tabindex="0" role="region" aria-label="Evidence by objective group"><table class="blocks evidence-table"><caption class="sr">Evidence by objective group</caption><thead><tr><th scope="col">Objective group</th><th scope="col">Stated at</th><th scope="col" class="num">Knowledge checks</th><th scope="col" class="num">Online activities</th><th scope="col" class="num">Worksheet activities</th><th scope="col">Checks and activities</th></tr></thead><tbody>${rows.map((row) => {
 		const items = view.activities.filter(row.has);
-		return `<tr data-lessons="${row.lessons.join(" ")}"${items.length ? "" : ' class="no-evidence"'}><th scope="row">${row.label}</th><td class="where">${row.stated}</td>${kinds.map((kind) => `<td class="num">${items.filter((item) => item.purpose === kind).length}</td>`).join("")}<td>${items.map((item) => `<div>${PURPOSE_LABEL[item.purpose]}: <span>${plainLocation(view, item.ref)}</span> · ${esc(item.label)}</div>`).join("") || absence(view.partial, "None", "A check or activity was")}</td></tr>`;
+		return `<tr data-lessons="${row.lessons.join(" ")}"${items.length ? "" : ' class="no-evidence"'}><th scope="row">${row.label}</th><td class="where">${row.stated}</td>${kinds.map((kind) => `<td class="num">${items.filter((item) => item.purpose === kind).length}</td>`).join("")}<td>${items.map((item) => `<div>${PURPOSE_LABEL[item.purpose]}: ${pageAt(view, item.ref)} · ${esc(item.label)}</div>`).join("") || absence(view.partial, "None", "A check or activity was")}</td></tr>`;
 	}).join("")}</tbody></table></div>`;
 }
 
@@ -361,7 +361,7 @@ function objectiveTable(view: AlignmentView): string {
 	const rows = view.objectives
 		.map(
 			(objective) =>
-				`<tr data-lesson="${view.places[objective.ref]?.lesson ?? ""}"><th scope="row"><span class="group-member"><span class="oid">${esc(objective.id)}</span><span class="otext">${esc(objective.text)}</span></span></th><td class="where">${plainLocation(view, objective.ref)}</td><td>${levelCell(objective, view)}</td><td>${defined(objective.knowledge ?? null, (value) => KNOWLEDGE_HELP[value as keyof typeof KNOWLEDGE_HELP])}</td><td>${defined(objective.gagne ?? null, (value) => GAGNE_HELP[value as keyof typeof GAGNE_HELP])}</td><td>${esc(objective.fink.join(", ") || "–")}</td><td>${performanceCell(objective.performance)}</td><td class="num">${count(objective.id, ["knowledge"])}</td><td class="num">${count(objective.id, ["reflection", "worksheet"])}</td></tr>`,
+				`<tr data-lesson="${view.places[objective.ref]?.lesson ?? ""}"><th scope="row"><span class="group-member"><span class="oid">${esc(objective.id)}</span><span class="otext">${esc(objective.text)}</span></span></th><td class="where">${pageAt(view, objective.ref)}</td><td>${levelCell(objective, view)}</td><td>${defined(objective.knowledge ?? null, (value) => KNOWLEDGE_HELP[value as keyof typeof KNOWLEDGE_HELP])}</td><td>${defined(objective.gagne ?? null, (value) => GAGNE_HELP[value as keyof typeof GAGNE_HELP])}</td><td>${esc(objective.fink.join(", ") || "–")}</td><td>${performanceCell(objective.performance)}</td><td class="num">${count(objective.id, ["knowledge"])}</td><td class="num">${count(objective.id, ["reflection", "worksheet"])}</td></tr>`,
 		)
 		.join("");
 	return `<div class="table-wrap" tabindex="0" role="region" aria-label="Objectives with their levels"><table class="blocks objectives"><caption class="sr">Objectives with their levels</caption><thead><tr><th scope="col">Objective</th><th scope="col">Stated at</th><th scope="col">Bloom</th><th scope="col">Knowledge</th><th scope="col">Gagné</th><th scope="col">Fink</th><th scope="col"><abbr class="defined" tabindex="0" title="Which of Mager's three parts the objective states: an observable action, the conditions and a standard. Point to a cell to see the words it quotes.">Performance</abbr></th><th scope="col" class="num">Knowledge checks</th><th scope="col" class="num">Activities</th></tr></thead><tbody>${rows}</tbody></table></div>`;
