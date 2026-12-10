@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { parseFragment, type DefaultTreeAdapterTypes } from "parse5";
 import { COURSE_TEXT_RULE, readAnswer } from "./bundle.ts";
 import { courseHash, type Course, type TypedText } from "./inspect.ts";
-import { buildPlaces, indexCourse, type Places } from "./places.ts";
+import { buildPlaces, indexCourse, pageKey, type Places } from "./places.ts";
 import { assessmentStem, oneLine, previewText, visibleText } from "./text.ts";
 
 export const PROMPT_VERSION = "item-cues/15";
@@ -524,4 +524,21 @@ export function itemCuesView(course: Course, answer?: ItemCuesAnswer): ItemCuesV
 			masked, ...(choicesOnly ? { choicesOnly } : {}), ...(coverTheOptions ? { coverTheOptions } : {}) };
 	};
 	return { places, excludedCount: excluded.length, excluded, course: build("course", "Course", items), banks: bankIds.map(id => build(id, id.startsWith("group:") ? `Assessment group ${id.slice(6)}` : `L${id.slice(7)} · ${course.lessons[Number(id.slice(7)) - 1]!.title}`, items.filter(item => item.bank === id))) };
+}
+
+export interface PageItems { checked: number; cueToKey: number | null; optionWording: number | null }
+export function itemsByPage(view: ItemCuesView): Map<string, PageItems> {
+	const pages = new Map<string, PageItems>();
+	const at = (ref: string) => { const place = view.places[ref]; return place ? pageKey(place.lesson, place.page) : undefined; };
+	for (const item of view.excluded) {
+		const key = at(item.ref);
+		if (key && !pages.has(key)) pages.set(key, { checked: 0, cueToKey: null, optionWording: null });
+	}
+	for (const item of view.course.items) {
+		const key = at(item.ref);
+		if (!key) continue;
+		const page = pages.get(key), has = (kind: "cue" | "writing") => item.flags.some(flag => CUES[flag.cue].kind === kind) ? 1 : 0;
+		pages.set(key, page?.checked ? { checked: page.checked + 1, cueToKey: page.cueToKey! + has("cue"), optionWording: page.optionWording! + has("writing") } : { checked: 1, cueToKey: has("cue"), optionWording: has("writing") });
+	}
+	return pages;
 }

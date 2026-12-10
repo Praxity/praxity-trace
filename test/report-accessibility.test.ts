@@ -512,7 +512,7 @@ async function sortKeyboard(page: Page): Promise<void> {
 		}
 	}
 	if (sortButtons) assert.ok(exercisedSorts, "A fixture with sort controls must exercise actual sorting and course-order reset");
-	if (await page.locator('table:has(> caption:text-is("Course trace by page")) tbody tr').count() > 6) assert.ok(numericSorts, "A large report must exercise numeric ordering as well as course-order reset");
+	if (await page.locator('table:has(> caption:text-is("Every page")) tbody tr').count() > 6) assert.ok(numericSorts, "A large report must exercise numeric ordering as well as course-order reset");
 	await tabOrder(page);
 }
 

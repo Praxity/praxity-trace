@@ -4,8 +4,9 @@ import { alignmentView, groupObjectives, renderAlignment, type AlignmentView } f
 import type { AlignmentAnswer } from "../src/alignment.ts";
 import { anatomy } from "../src/anatomy.ts";
 import { flowView, renderFlow } from "../src/flow.ts";
-import { parseCourse } from "../src/inspect.ts";
-import { renderTrace, traceView } from "../src/trace.ts";
+import { parseCourse, type Course } from "../src/inspect.ts";
+import { languageView } from "../src/language.ts";
+import { pageRecords, renderTrace, traceView, type TraceView } from "../src/trace.ts";
 import { verbLevels } from "../src/outcomes.ts";
 
 const objectives: AlignmentView["objectives"] = ["O1", "O5", "O12", "O9"].map((id, index) => ({
@@ -26,7 +27,7 @@ test("overlap groups are connected components, with singleton objectives kept", 
 	]);
 });
 
-test("alignment evidence and course trace use one row per objective group", () => {
+test("alignment evidence and Pages use one row per objective group", () => {
 	const course = parseCourse(JSON.stringify({
 		ok: true, schema: "praxity-inspect/0", studioVersion: "0.2.0",
 		course: { title: "Groups", locale: "en" },
@@ -58,8 +59,8 @@ test("alignment evidence and course trace use one row per objective group", () =
 	assert.deepEqual(trace.rows.filter((row) => row.group === "Objectives").map((row) => row.label), [
 		"O1, O5, O12 · Objective O1", "O9 · Objective O9",
 	]);
-	assert.match(renderTrace(trace), /data-page="1\.1"/);
-	assert.doesNotMatch(renderTrace(trace).match(/<svg[\s\S]*?<\/svg>/)?.[0] ?? "", /tabindex="0"/);
+	assert.match(renderTrace(trace, pagesOf(course, trace)), /data-page="1\.1"/);
+	assert.doesNotMatch(renderTrace(trace, pagesOf(course, trace)).match(/<svg[\s\S]*?<\/svg>/)?.[0] ?? "", /tabindex="0"/);
 });
 
 test("checks on one page share a column while table mode lists every item", () => {
@@ -82,7 +83,7 @@ test("checks on one page share a column while table mode lists every item", () =
 	assert.doesNotMatch(evidenceTable, /data-page|tabindex|title=/);
 });
 
-test("course trace has one plain-text row per page and separates response blocks from explore blocks", () => {
+test("Pages has one row per page and separates response blocks from explore blocks", () => {
 	const course = parseCourse(JSON.stringify({
 		ok: true, schema: "praxity-inspect/0", studioVersion: "0.2.0",
 		course: { title: "Trace", locale: "en" },
@@ -113,9 +114,9 @@ test("course trace has one plain-text row per page and separates response blocks
 		{ stated: ["O1"], instructed: [], activities: [], checks: [] },
 		{ stated: [], instructed: ["O1"], activities: ["O1"], checks: ["O1"] },
 	]);
-	const table = renderTrace(trace).match(/<table class="blocks trace-table" role="table">[\s\S]*?<\/table>/)?.[0] ?? "";
-	assert.match(table, /<th scope="row" role="rowheader" data-label="Page">1.1<\/th>[\s\S]*data-label="Objectives stated">O1<\/td>/);
-	assert.doesNotMatch(table, /Page in this row|data-page|tabindex|title=/);
+	const table = renderTrace(trace, pagesOf(course, trace)).match(/<table class="blocks trace-table pages-table" role="table">[\s\S]*?<\/table>/)?.[0] ?? "";
+	assert.match(table, /<th scope="row" data-sort="1" role="rowheader" data-label="Page"><span data-page="1\.1">1\.1<\/span> [^<]*<span class="channel">[^<]*\.prax:1<\/span><\/th>[\s\S]*data-label="Objectives stated">O1<\/td>/);
+	assert.doesNotMatch(table, /tabindex|title=/);
 });
 
 test("noun-led objective statements have no classified verb", () => {
@@ -124,14 +125,14 @@ test("noun-led objective statements have no classified verb", () => {
 	}
 });
 
-test("course trace keeps the last page inside a 1000 px plot", () => {
+test("Pages keeps the last page inside a 1000 px plot", () => {
 	const columns = Array.from({ length: 300 }, (_, index) => ({ lesson: 1, page: index + 1, title: `Page ${index + 1}`, phase: "hold" as const, seconds: 0 }));
-	const html = renderTrace({ columns, lessons: [{ title: "A", start: 0, end: 300 }], rows: [{ label: "Objective", group: "Objectives", depth: 0, marks: [{ column: 299, symbol: "check", note: "Last check" }] }] });
+	const html = renderTrace({ columns, lessons: [{ title: "A", start: 0, end: 300 }], rows: [{ label: "Objective", group: "Objectives", depth: 0, marks: [{ column: 299, symbol: "check", note: "Last check" }] }] }, columns.map((column) => ({ lesson: 1, page: column.page, title: column.title, file: "a.prax", line: null, introduction: false, review: false, practice: false, words: 0, seconds: 0, blocks: {}, long: 0, passive: 0, rare: 0, itemsChecked: null, cueToKey: null, optionWording: null })));
 	const width = Number(html.match(/<svg width="([\d.]+)"/)?.[1]);
 	assert.ok(width <= 312 + 1000);
 	assert.match(html, /data-page="1\.300"/);
 	assert.match(html, /width="5" height="5"/);
-	assert.equal((html.match(/<tr data-lesson="1" role="row"><th scope="row" role="rowheader" data-label="Page">1\./g) ?? []).length, 300);
+	assert.equal((html.match(/<tr data-lesson="1" role="row"><th scope="row" data-sort="\d+" role="rowheader" data-label="Page"><span data-page="1\./g) ?? []).length, 300);
 });
 
 test("activities end in the flow evidence column", () => {
@@ -265,3 +266,7 @@ test("views nested in a section follow its heading in the page and in the conten
 	const positions = links.map((link) => html.indexOf(`id="${link}"`));
 	assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
 });
+
+function pagesOf(course: Course, trace: TraceView) {
+	return pageRecords(trace, anatomy(course).lessons, languageView(course));
+}

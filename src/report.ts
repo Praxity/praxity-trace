@@ -3,7 +3,7 @@ import { formattedText } from "./text.ts";
 import { inlineClient } from "./client.ts";
 import packageJson from "../package.json" with { type: "json" };
 import { ALIGNMENT_STYLE, type AlignmentView } from "./alignment-view.ts";
-import { TRACE_STYLE, traceReviews, type TraceView } from "./trace.ts";
+import { type PageRecord, pageRecords, TRACE_STYLE, traceReviews, type TraceView } from "./trace.ts";
 import { FLOW_SCRIPT, FLOW_STYLE } from "./flow.ts";
 import { DISTINCTIONS_STYLE, type DistinctionsView } from "./distinctions.ts";
 import { SPACING_STYLE, type SpacingView } from "./spacing.ts";
@@ -35,6 +35,7 @@ export interface Report {
 	anatomy: LessonAnatomy[];
 	rhythm: Rhythm;
 	trace: TraceView;
+	pages: PageRecord[];
 	language: LanguageView;
 	emphasis: EmphasisView;
 	alignment?: AlignmentView;
@@ -80,6 +81,7 @@ export function buildReport(
 			})),
 		}),
 		trace,
+		pages: pageRecords(trace, lessons, language, models.itemCues),
 		language,
 		emphasis,
 		...models,
