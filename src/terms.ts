@@ -153,7 +153,7 @@ export function renderTerms(view: TermsView): string {
 		title: "Terms and missing explanations",
 		question: "Where might a newcomer to the subject get stuck?",
 		lead: `<p class="rule">Each flag is a model's ${generated(view.model, "interpretation")} of something a newcomer to the subject may need explained. Dot area shows the number of flags.</p>${method(`<p class="rule">Glossary tooltips count as explanations.</p>`)}`,
-		chart: `<div class="table-wrap" role="img" aria-label="Flags by lesson and kind; the table view lists each flag.">${kindMatrix(view)}</div>`,
+		chart: `<div class="table-wrap" role="img" aria-label="Flags by lesson and kind; Table mode lists each flag.">${kindMatrix(view)}</div>`,
 		table: flagTable(view),
 	})}
 ${generatedSummary(view.model, view.interpretation.map((item) => `<li>${esc(item.text)} <span class="file">${wheres(view.places, item.refs)}</span></li>`).join(""), "unexplained terms")}`;

@@ -272,7 +272,7 @@ function taxonomyByLesson(view: AlignmentView): string {
 	const lessonOf = (objective: AlignmentView["objectives"][number]) => view.places[objective.ref]?.lesson ?? 0;
 	const reviewed = (objective: AlignmentView["objectives"][number]) => (objective.bloomDiffers ? ` · Reviewer: ${objective.modelBloom} (interpretation)` : "");
 	const describe = (objective: AlignmentView["objectives"][number]) =>
-		`${objective.id} · ${objective.text} · Bloom: ${objective.bloom ?? "unclassified"}${objective.bloomSource === "generated" ? " (generated)" : ""}${reviewed(objective)} · Fink: ${objective.fink.join(", ") || "–"} · Gagné: ${objective.gagne ?? "–"}`;
+		`${objective.id} · ${objective.text} · Bloom: ${objective.bloom ?? "unclassified"}${objective.bloomSource === "generated" ? " (interpretation)" : ""}${reviewed(objective)} · Fink: ${objective.fink.join(", ") || "–"} · Gagné: ${objective.gagne ?? "–"}`;
 	const reviewerLabel = (objective: AlignmentView["objectives"][number]) => `${objective.id} Reviewer: ${objective.modelBloom}`;
 	const BAND_PAD = 8, LABEL_GAP = DOT + 5;
 	const band = (objective: AlignmentView["objectives"][number]) => BAND_PAD + LABEL_GAP + Math.ceil(reviewerLabel(objective).length * 6.4) + 12;
@@ -324,7 +324,7 @@ function taxonomyByLesson(view: AlignmentView): string {
 				out += `<text class="bloom-difference-label" ${at} x="${x + LABEL_GAP}" y="${(reviewer + 4).toFixed(1)}">${title}${esc(reviewerLabel(objective))}<tspan class="generated-word" x="${x + LABEL_GAP}" dy="11">interpretation</tspan></text>`;
 			}
 		});
-		return `<div class="taxo" data-taxonomy="${taxonomy}"><div class="scroll" tabindex="0" role="region" aria-label="Objectives by lesson and ${TAXONOMY_NAME[taxonomy]}"><svg width="${width}" height="${height}" role="img" aria-label="${view.objectives.length} objectives by lesson and ${TAXONOMY_NAME[taxonomy]}; the table view lists each objective with all three.">${out}</svg></div></div>`;
+		return `<div class="taxo" data-taxonomy="${taxonomy}"><div class="scroll" tabindex="0" role="region" aria-label="Objectives by lesson and ${TAXONOMY_NAME[taxonomy]}"><svg width="${width}" height="${height}" role="img" aria-label="${view.objectives.length} objectives by lesson and ${TAXONOMY_NAME[taxonomy]}; Table mode lists each objective with all three.">${out}</svg></div></div>`;
 	};
 	return `${chart("bloom", BLOOM, true)}${chart("fink", FINK, true)}${chart("gagne", GAGNE, true)}`;
 }
@@ -350,7 +350,7 @@ function performanceCell(performance: Performance | null | undefined): string {
 	if (!performance) return "–";
 	const parts = (["action", "conditions", "standard"] as const).filter((part) => performance[part]);
 	if (!parts.length) return `<span class="unclassified">No observable action</span>`;
-	const quoted = parts.map((part) => `${part}: “${performance[part]}”`).join(" · ");
+	const quoted = parts.map((part) => `${part}: "${performance[part]}"`).join(" · ");
 	const label = parts.map((part, index) => (index ? part : part.charAt(0).toUpperCase() + part.slice(1))).join(", ");
 	return `<abbr class="defined" tabindex="0" title="${esc(quoted)}">${label}</abbr>`;
 }

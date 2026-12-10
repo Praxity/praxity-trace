@@ -113,6 +113,14 @@ export type ViewId = keyof typeof GUIDES;
 export const VIEW_IDS = Object.keys(GUIDES) as ViewId[];
 export const isViewId = (value: unknown): value is ViewId => typeof value === "string" && Object.hasOwn(GUIDES, value);
 
+const COURSE_ROWS_GUIDE: Reading = { see: "Long runs of pages with no Practice or Review and summary mark", could: "Open the pages in that run and decide where learners need to practise or review what those pages teach before the lesson moves on." };
+
+export function traceGuides(reviews: { groups: boolean; concepts: boolean }): Reading[] {
+	const [objectives, instruction, concepts] = GUIDES.trace;
+	const readings = [...(reviews.groups ? [objectives!, instruction!] : []), ...(reviews.concepts ? [concepts!] : [])];
+	return readings.length ? readings : [COURSE_ROWS_GUIDE];
+}
+
 export function itemCueGuides(view?: ItemCuesView): Reading[] {
 	const rows = view ? [view.course, ...view.banks] : [];
 	const readings: Reading[] = [...GUIDES["item-cues"]];

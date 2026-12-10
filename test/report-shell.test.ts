@@ -328,8 +328,10 @@ test("without model reviews, views say what is empty and why, and questions prom
 	const { conceptsView } = await import("../src/concepts-view.ts");
 	const { visualsView } = await import("../src/visuals.ts");
 	const { locateBlocks } = await import("../src/places.ts");
-	assert.match(html, /<p class="rule">The New concepts, Objectives stated, Instruction, Activities and Knowledge checks columns are empty because this report has no concepts review and no objective groups from an alignment review\. Your AI assistant can run these model reviews with Trace\.<\/p>/);
+	assert.match(html, /<p class="rule">This report has no concepts review and no objective groups from an alignment review, so the chart shows only the Course rows, and the New concepts, Objectives stated, Instruction, Activities and Knowledge checks columns are empty in Table mode\. Your AI assistant can run these reviews with Trace\.<\/p>/);
 	assert.match(html, /<p class="view-question">Which pages introduce lessons, give practice and review\?<\/p>/);
+	const traceGuideTerms = (page: string) => [...page.slice(page.indexOf('id="trace"'), page.indexOf("</section>", page.indexOf('id="trace"'))).matchAll(/<dt>([^<]*)<\/dt>/g)].map((match) => match[1]);
+	assert.deepEqual(traceGuideTerms(html), ["Long runs of pages with no Practice or Review and summary mark"]);
 	assert.match(html, /<p class="view-question">What does the course emphasise\?<\/p>/);
 	assert.match(html, /data-label="Glossary tooltip">No<\/td>/);
 	const refs = [1, 2, 3].map((lesson) => locateBlocks(course).find((block) => block.lessonNumber === lesson)!.ref);
@@ -341,9 +343,11 @@ test("without model reviews, views say what is empty and why, and questions prom
 	const concepts = conceptsView(course, { model: "synthetic", concepts: refs.map((ref, i) => ({ id: `C${i}`, name: `Idea ${i}`, prerequisites: [], occurrences: [{ ref, role: "defined" }] })), interpretation: [] });
 	const visuals = visualsView(course, { model: "synthetic", opportunities: [{ ref: refs[0]!, channel: "screen", span: "Step one then step two", structure: "sequence", elements: ["One", "Two"], form: "Diagram", note: "Keep the order" }], interpretation: [] }, shape.lessons);
 	const conceptsOnly = renderHtml(buildReport(course.course, { schema: course.schema, studioVersion: course.studioVersion }, courseHash(course), shape, traceView(course, shape.lessons, { concepts }), languageView(course), emphasisView(course)));
-	assert.match(conceptsOnly, /<p class="rule">The Objectives stated, Instruction, Activities and Knowledge checks columns are empty because this report has no objective groups from an alignment review\./);
+	assert.match(conceptsOnly, /<p class="rule">This report has no objective groups from an alignment review, so the chart has no objective rows, and the Objectives stated, Instruction, Activities and Knowledge checks columns are empty in Table mode\. Your AI assistant can run this review with Trace\.<\/p>/);
+	assert.deepEqual(traceGuideTerms(conceptsOnly), ["New concepts bunched on a few pages"]);
 	const reviewed = renderHtml({ ...buildReport(course.course, { schema: course.schema, studioVersion: course.studioVersion }, courseHash(course), shape, traceView(course, shape.lessons, { alignment, concepts }), languageView(course), emphasisView(course, concepts, alignment)), alignment, concepts, visuals });
-	assert.doesNotMatch(reviewed, /columns? (are|is) empty because this report has/);
+	assert.doesNotMatch(reviewed, /This report has no|columns? (are|is) empty in Table mode/);
+	assert.deepEqual(traceGuideTerms(reviewed), ["Objectives stated but never practised or checked", "Long stretches of instruction with no activity or check", "New concepts bunched on a few pages"]);
 	assert.match(reviewed, /<p class="view-question">Where is each objective stated, taught, practised and checked\?<\/p>/);
 	assert.match(reviewed, /<p class="view-question">What does the course emphasise, and where could a diagram carry the text\?<\/p>/);
 });

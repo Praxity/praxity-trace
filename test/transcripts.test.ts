@@ -138,7 +138,8 @@ test("Terms, Tasks and Visuals quote the transcript channel separately, and rend
 	for (const channel of ["screen", "narration"]) assert.throws(() => parseTerms(JSON.stringify({ ...terms, flags: [{ ...terms.flags[0], channel }] }), course), new RegExp(`not in the ${channel} text`));
 	assert.throws(() => parseTerms(JSON.stringify({ ...terms, flags: [{ ...terms.flags[0], span: "Video demonstration" }] }), course), /not in the transcript text/);
 	const task = { ...common, view: "tasks", promptVersion: `${TASKS_VERSION}-projection-2`, taxonomyVersion: "conole-task-families/1", annotations: [{ ref: video.ref, evidence: [{ ref: video.ref, channel: "transcript", quote: "It stops halfway across the disc." }], taskTypes: ["assimilative"], work: "inside", explanation: "Read the supplied demonstration prose.", assessmentPurpose: "none" }] };
-	assert.match(renderTasks(tasksView(course, parseTasks(JSON.stringify(task), course))), /· transcript/);
+	const tasksHtml = renderTasks(tasksView(course, parseTasks(JSON.stringify(task), course)));
+	assert.match(tasksHtml, /· Transcript<\/cite>/); assert.doesNotMatch(tasksHtml, /Coding scheme|conole-task-families/);
 	assert.throws(() => parseTasks(JSON.stringify({ ...task, annotations: [{ ...task.annotations[0], evidence: [{ ...task.annotations[0]!.evidence[0], channel: "narration" }] }] }), course), /not in the narration text/);
 	const visuals = { ...common, view: "visuals", promptVersion: `${VISUALS_VERSION}-projection-2`, opportunities: [{ ref: video.ref, channel: "transcript", span: "It stops halfway across the disc.", structure: "change", elements: ["halfway", "disc"], form: "Two positions", note: "Preserve the halfway stopping point." }] };
 	assert.match(renderVisuals(visualsView(course, parseVisuals(JSON.stringify(visuals), course), anatomy(course).lessons)), /<td[^>]*>Transcript<\/td>/);

@@ -195,7 +195,7 @@ test("objectives show Gagné capability and which parts of a performance objecti
 	], checks: [], overlaps: [], interpretation: [] } as never);
 	const html = renderAlignment(view);
 	assert.match(html, /name="taxonomy" value="gagne"/);
-	assert.match(html, /title="action: “reset three readings” · conditions: “Given a stuck gauge” · standard: “in under five minutes”">Action, conditions, standard<\/abbr>/);
+	assert.match(html, /title="action: &#34;reset three readings&#34; · conditions: &#34;Given a stuck gauge&#34; · standard: &#34;in under five minutes&#34;">Action, conditions, standard<\/abbr>/);
 	assert.match(html, />No observable action</);
 	assert.match(html, /title="Using concepts, rules or procedures[^"]*">Intellectual skill<\/abbr>/);
 });
@@ -231,7 +231,7 @@ test("a check's most available instruction decides where it is when the check co
 	const view = availabilityView(course, alignmentView(course, answer), anatomy(course).lessons);
 	assert.deepEqual(view.checks.map((item) => item.available), ["earlier-page", "behind-click", "narration", "after", "none", "pre"]);
 	assert.equal(view.checks[3]?.minutesBefore, null);
-	assert.match(renderAvailability(view), /4 of 6 knowledge checks have their instruction in an orange category; 1 is a pre-assessment/);
+	assert.match(renderAvailability(view), /4 of 6 knowledge checks are marked as something to look at, because their instruction is behind a click, in a glossary tooltip only, in narration only, only after the check, or not found\. 1 is a pre-assessment\./);
 });
 
 test("views nested in a section follow its heading in the page and in the contents rail", async () => {

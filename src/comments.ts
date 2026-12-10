@@ -485,7 +485,7 @@ export function commentsClient() {
     pending = anchor || null;
     noteInput.value = existing?.note || '';
     const subject = existing || anchor?.data;
-    context.textContent = subject ? (subject.quote ? '“' + clipped(subject.quote.exact, 140) + '” · ' : '') + targetText(subject) : '';
+    context.textContent = subject ? (subject.quote ? '"' + clipped(subject.quote.exact, 140) + '" · ' : '') + targetText(subject) : '';
     context.hidden = !context.textContent;
     composerTitle.textContent = existing ? 'Edit comment' : 'Comment';
     if (deleteButton) deleteButton.hidden = !existing;

@@ -287,7 +287,7 @@ test("bounded masking preserves the review article acronym plural and pronoun ca
 
 test("masked residual combining marks fail closed at seeds zero and three", async context => {
 	const result = await maskedFixture(context, "Which is the correct symbol?", ["q\u0301", "x\u0301", "f\u0301", "j\u0301"]);
-	for (const seed of [0, 3]) assert.throws(() => maskItem(keyedChoices(result.course).items.find(item => item.ref === "2.1.1")!, seed), /combining mark after NFC/);
+	for (const seed of [0, 3]) assert.throws(() => maskItem(keyedChoices(result.course).items.find(item => item.ref === "2.1.1")!, seed), /has an accent stored as a separate character, which Trace can(?:&#39;|')t mask/);
 	assert.deepEqual(result.operator.masked, HELD);
 });
 
@@ -370,7 +370,7 @@ test("masked exhausted replacement space fails closed", async context => {
 	const result = await maskedFixture(context, "Which?", ["BCDFGHJKLMNPQRSTVWXYZ", "B C D F G H J K L M N P Q R S T V W X Y Z", "X", "Y"]);
 	assert.equal(result.aligned, null);
 	assert.deepEqual(result.operator.masked, HELD);
-	assert.throws(() => maskItem(keyedChoices(result.course).items.find(item => item.ref === "2.1.1")!, 17), /no unused same-length form/);
+	assert.throws(() => maskItem(keyedChoices(result.course).items.find(item => item.ref === "2.1.1")!, 17), /no unused made-up word of the right length left/);
 });
 
 test("French and missing course.locale never produce a masked score", async context => {
@@ -875,7 +875,11 @@ test("writing checks, general qualifiers and structured solver causes have separ
 	for (const cue of Object.values(CUES)) assert.ok(cue.fix.length > 15);
 	const html = renderItemCues(view);
 	assert.doesNotMatch(html, /make the key shorter/i);
-	assert.match(html, /Option wording to review, not a cue to the key/); assert.match(html, /<ul><li[^>]*>/);
+	const chartMode = html.slice(html.indexOf('class="mode-chart"'), html.indexOf('class="mode-table"'));
+	const bullets = [...chartMode.matchAll(/<ul>([\s\S]*?)<\/ul>/g)].flatMap(list => [...list[1]!.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)].map(item => item[1]!));
+	assert.ok(bullets.length > 3); for (const bullet of bullets) assert.match(bullet, /^In \d+ items?, [a-z]/);
+	assert.match(chartMode, /<li[^>]*>In 2 items, two options may mean the same thing\. Check their meaning\./);
+	assert.match(html, /<h4>Option wording to review<\/h4>/); assert.match(html, /<h4>Option wording to review<\/h4><svg/); assert.match(html, /They find wording to reread, not a cue to the key\./); assert.match(html, /<ul><li[^>]*>/);
 	assert.match(html, /Chosen option/); assert.match(html, /Red square/);
 	assert.match(renderItemCues(itemCuesView(load())), /Probes not run/);
 	assert.match(renderItemCues(itemCuesView(load())), /a bank can pass them all and still give away its keys/);
@@ -1677,10 +1681,11 @@ test("shared-word advice needs a result above guessing, and no pattern is not ca
 	assert.ok(flagged.banks[0]!.convergence!.p >= 0.05);
 	const html = renderItemCues(flagged);
 	for (const paragraph of bankParagraphs(html)) assert.doesNotMatch(paragraph, /Build the options from two parts/);
-	assert.match(html, /<li[^>]*>The key shares the most words with the other options\. Option 1\. Build the options from two parts/);
+	assert.match(html, /<li[^>]*>The key alone shares the most words with the other options\. Option 1\. Build the options from two parts/);
+	assert.match(html.slice(html.indexOf('class="mode-chart"')), /<li[^>]*>In 1 item, the key alone shares the most words with the other options\. Build the options from two parts/);
 	const leaking = renderItemCues(itemCuesView(repeated(planted[0].options, 20)));
 	for (const paragraph of bankParagraphs(leaking)) assert.match(paragraph, /That is more than guessing explains\. Build the options from two parts/);
-	assert.doesNotMatch(leaking.slice(leaking.indexOf('class="mode-chart"')), /<li[^>]*>The key shares the most words with the other options\. Build/);
+	assert.doesNotMatch(leaking.slice(leaking.indexOf('class="mode-chart"')), /<li[^>]*>In \d+ items?, the key alone shares the most words with the other options\. Build/);
 	const balancedBank = renderItemCues(itemCuesView(repeated(balanced, 20)));
 	assert.match(balancedBank, /This comparison found no pattern across the course\./);
 	assert.match(balancedBank, /This comparison found no pattern across the bank\./);

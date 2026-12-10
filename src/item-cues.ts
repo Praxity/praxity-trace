@@ -142,11 +142,11 @@ export function keyedChoices(course: Course): { items: CueItem[]; excluded: Excl
 }
 
 export const CUES = {
-	convergence: { label: "The key shares the most words with the other options", fix: "Build the options from two parts that each vary, so every part appears in two options, for example A with X, A with Y, B with X and B with Y. Keep designs that are already balanced.", kind: "bank", english: true },
+	convergence: { label: "The key alone shares the most words with the other options", fix: "Build the options from two parts that each vary, so every part appears in two options, for example A with X, A with Y, B with X and B with Y. Keep designs that are already balanced.", kind: "bank", english: true },
 	"stem-echo": { label: "The key repeats words from the question", fix: "Share the question's terms across options or reword the key. Do not strip every repeated word from the key.", kind: "cue", english: true },
 	"distractor-absolutes": { label: "Absolute words appear only in distractors", fix: "Make the distractor wrong on its content. Keep absolute words in keys when they are true.", kind: "cue", english: true },
 	duplicate: { label: "Two options have the same text", fix: "Replace one of the duplicate options.", kind: "cue", english: false },
-	"near-duplicate": { label: "Do these two options mean the same thing?", fix: "Check their meaning. Keep options that differ in the detail that decides the answer.", kind: "writing", english: false },
+	"near-duplicate": { label: "Two options may mean the same thing", fix: "Check their meaning. Keep options that differ in the detail that decides the answer.", kind: "writing", english: false },
 	"shared-lead": { label: "Options start with the same words", fix: "Consider moving shared words into the question. Parallel options can be intentional; this does not reveal the key.", kind: "writing", english: false },
 	"distractor-qualifiers": { label: "A distractor may name its own flaw: only, just, merely", fix: "Remove the qualifier and use a mistake someone with partial knowledge would make. This check catches only a few words.", kind: "cue", english: true },
 	"hedged-key": { label: "Only the key uses tentative wording", fix: "Use comparable qualifications in the distractors while keeping them wrong on the content.", kind: "cue", english: true },
@@ -288,7 +288,7 @@ export function maskItem(item: CueItem, seed: number): { stem: string; options: 
 	const texts = [item.stem, ...item.options].map(text => text.normalize("NFC"));
 	const rawWords = texts.flatMap(text => text.match(WORDS) ?? []);
 	const words = [...new Set(rawWords.map(canonical))].sort();
-	if (words.some(word => !MASK_KEEP.has(word) && /\p{M}/u.test(word))) throw new MaskSpaceError(`The masked probe cannot run on the bank holding ${item.ref}: a word there keeps a separate accent mark (a combining mark after NFC normalization) that Trace can't mask.`);
+	if (words.some(word => !MASK_KEEP.has(word) && /\p{M}/u.test(word))) throw new MaskSpaceError(`The masked probe cannot run on the bank holding ${item.ref}: a word there has an accent stored as a separate character, which Trace can't mask.`);
 	const acronymPlurals = new Set(rawWords.filter(word => /^[A-Z]+s$/.test(word)).map(canonical));
 	const split = (word: string) => word.endsWith("'s") ? [word.slice(0, -2), "'s"] : word.length > 2 && word.endsWith("s") && (acronymPlurals.has(word) || words.includes(word.slice(0, -1)) || PLURAL_BASES.has(word.slice(0, -1)) || !/(?:us|is|ss)$/.test(word)) ? [word.slice(0, -1), "s"] : [word, ""];
 	const initialisms = new Set(rawWords.filter(word => /^[A-Z]+(?:s|['\u2019]s)?$/.test(word) && !SPOKEN_ACRONYMS.has(canonical(word).replace(/(?:['\u2019]s|s)$/, ""))).map(word => split(canonical(word))[0]));
@@ -311,7 +311,7 @@ export function maskItem(item: CueItem, seed: number): { stem: string; options: 
 			const candidate = alphabets.map(alphabet => { const letter = alphabet[Number(index % BigInt(alphabet.length))]!; index /= BigInt(alphabet.length); return letter; }).join("");
 			if (vowelSound(candidate, initialism) === vowelFirst && [...suffixes].every(suffix => !used.has(candidate + suffix))) { replacement = candidate; break; }
 		}
-		if (replacement === undefined) throw new MaskSpaceError(`The masked probe cannot run on the bank holding ${item.ref}: Trace has no unused same-length form left to replace one of its words.`);
+		if (replacement === undefined) throw new MaskSpaceError(`The masked probe cannot run on the bank holding ${item.ref}: Trace has no unused made-up word of the right length left to replace one of its words.`);
 		for (const suffix of suffixes) { dictionary.set(base + suffix, replacement + suffix); used.add(replacement + suffix); }
 	}
 	const digits = Array.from({ length: 10 }, (_, i) => String(i)).sort((a, b) => createHash("sha256").update(`${seed}\0${item.ref}\0digit\0${a}`).digest("hex").localeCompare(createHash("sha256").update(`${seed}\0${item.ref}\0digit\0${b}`).digest("hex")));

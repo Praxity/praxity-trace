@@ -69,7 +69,7 @@ test("merged sentence views keep examples below their data and retire the separa
 		for (const disclosure of disclosures) assert.equal(attr(disclosure, "open"), undefined);
 		assert.deepEqual(examples.filter((node) => tag(node) === "li").map((node) => attr(node, "id")), view.flagged.passive.filter((sentence) => sentence.lesson === lesson).map((sentence) => sentence.id));
 	}
-	assert.match(renderSentences(view), /<summary>Possible passive patterns · 2<\/summary>/);
+	assert.match(renderSentences(view), /<summary>Possible passive patterns \(2\)<\/summary>/);
 	const french = renderSentences(languageView({ ...course, course: { ...course.course, locale: "fr" } }));
 	assert.match(french, /The patterns need English word lists, so for this course's language the table shows only sentence counts\./);
 	assert.match(french, /<td class="num" role="cell" data-label="Sentences">1<\/td><td colspan="5" role="cell">Not measured for this language/);

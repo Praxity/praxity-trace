@@ -3,12 +3,12 @@ import { formattedText } from "./text.ts";
 import { inlineClient } from "./client.ts";
 import packageJson from "../package.json" with { type: "json" };
 import { ALIGNMENT_STYLE, type AlignmentView } from "./alignment-view.ts";
-import { TRACE_STYLE, type TraceView } from "./trace.ts";
+import { TRACE_STYLE, traceReviews, type TraceView } from "./trace.ts";
 import { FLOW_SCRIPT, FLOW_STYLE } from "./flow.ts";
 import { DISTINCTIONS_STYLE, type DistinctionsView } from "./distinctions.ts";
 import { SPACING_STYLE, type SpacingView } from "./spacing.ts";
 import { AVAILABILITY_STYLE, type AvailabilityView } from "./availability.ts";
-import { GUIDES, itemCueGuides } from "./guides.ts";
+import { GUIDES, itemCueGuides, traceGuides } from "./guides.ts";
 import { RECOMMENDATIONS_STYLE, type RecommendationsView, renderRecommendations } from "./recommendations.ts";
 import { TERMS_STYLE, type TermsView } from "./terms.ts";
 import { VISUALS_STYLE, type VisualsView } from "./visuals.ts";
@@ -83,7 +83,7 @@ export function buildReport(
 		language,
 		emphasis,
 		...models,
-		guides: { ...(models.tasks ? GUIDES : baseGuides), "item-cues": itemCueGuides(models.itemCues) },
+		guides: { ...(models.tasks ? GUIDES : baseGuides), trace: traceGuides(traceReviews(trace)), "item-cues": itemCueGuides(models.itemCues) },
 	};
 }
 
@@ -476,7 +476,7 @@ function expandedEvidence(report: Report): string {
 	const unlinked = report.source.unlinkedNarration ?? [];
 	const recorded = report.anatomy.flatMap((lesson, l) => lesson.pace.flatMap(page => (page.recordedNarration ?? []).map(item => ({ lesson: l + 1, page: page.number, ...item }))));
 	const status = (source: TypedMedia["source"]) => source ? `${source.uri} (${MEDIA_STATUS[source.availability]})` : "no file given";
-	const anchor = (saved: TypedNarration["unresolvedAnchor"]) => [saved?.type ?? saved?.kind, saved?.label ? `“${saved.label}”` : null, saved?.page != null ? `page ${saved.page}` : null].filter(Boolean).join(", ");
+	const anchor = (saved: TypedNarration["unresolvedAnchor"]) => [saved?.type ?? saved?.kind, saved?.label ? `"${saved.label}"` : null, saved?.page != null ? `page ${saved.page}` : null].filter(Boolean).join(", ");
 	return `<details class="source-evidence"><summary>Media files, assessment groups and narration recordings</summary>
 <h2>Media files</h2>${media.length ? `<ul>${media.map(item => `<li><span data-page="${pageKey(item.lesson, item.page)}">${pageKey(item.lesson, item.page)}</span> ${esc(item.kind)}: ${esc(status(item.source))}, <code>${esc(sourceLabel(item.location))}</code>${item.alt !== null ? `<br>Alt text: ${esc(item.alt)}` : ""}${item.description ? `<br>Description: ${esc(formattedText(item.description))}` : ""}${item.caption ? `<br>Caption: ${esc(formattedText(item.caption))}` : ""}${item.transcript ? `<br>Transcript: ${esc(formattedText(item.transcript))}` : ""}${item.captionTracks.length ? `<br>Caption tracks, not read: ${item.captionTracks.map(track => esc(status(track.source))).join("; ")}` : ""}</li>`).join("")}</ul>` : `<p>The course has no media files.</p>`}
 <h2>Assessment groups</h2>${groups.length ? `<p>A group sets how its questions are scored together. It is not a question itself.</p><ul>${groups.map(group => `<li><code>${esc(sourceLabel(group.location))}</code>, ${group.mode === "all" ? "learners answer every question" : group.mode === "oneOf" ? "learners choose one question, and only that one is scored" : `mode: ${esc(group.mode)}`}, ${group.aggregation === "mean-of-scored-member-percentages" ? "scored as the mean percentage of its scored questions" : esc(group.aggregation)}. Questions: ${group.memberRefs.map(ref => esc(ref)).join(", ") || "none"}${group.unresolvedMemberCount ? `, plus ${group.unresolvedMemberCount} not found` : ""}.</li>`).join("")}</ul>` : `<p>The course has no assessment groups.</p>`}

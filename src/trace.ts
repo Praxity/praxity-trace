@@ -3,6 +3,7 @@ import type { LessonAnatomy } from "./anatomy.ts";
 import type { ConceptsView } from "./concepts-view.ts";
 import type { Course } from "./inspect.ts";
 import { esc, pageKey, short, where, type Place } from "./places.ts";
+import { traceGuides } from "./guides.ts";
 import { legend, lessonVariants, method, viewBlock } from "./modes.ts";
 
 export type Phase = "set" | "hold" | "land";
@@ -227,6 +228,8 @@ function traceSvg(view: TraceView, maxCell = 12): string {
 	return `<div class="scroll" tabindex="0" role="region" aria-label="Course trace grid"><svg width="${LABEL + view.columns.length * cell + 12}" height="${height}" role="img" aria-label="Course trace across ${view.columns.length} pages and ${view.rows.length} rows. Table mode has every value.">${lessons}${body}</svg></div>`;
 }
 
+export const traceReviews = (view: TraceView) => ({ groups: view.rows.some((row) => Boolean(row.members?.length)), concepts: view.rows.some((row) => row.group === "Concepts") });
+
 export function renderTrace(view: TraceView): string {
 	const cell = (text: string) => `<td>${esc(text)}</td>`;
 	const groups = view.rows.filter((row) => row.members?.length);
@@ -242,12 +245,13 @@ export function renderTrace(view: TraceView): string {
 	const items = keys.filter(([symbol]) => view.rows.some((row) => row.marks.some((mark) => mark.symbol === symbol))).map(([symbol, label]): [string, string] => [`t-${symbol}`, label]);
 	const lessonNumbers = [...new Set(view.columns.map((column) => column.lesson))];
 	const chart = `${items.length ? legend(items) : ""}${lessonVariants(lessonNumbers, (lesson) => (lesson === null ? traceSvg(view) : traceSvg(lessonTrace(view, lesson), 24)))}`;
-	const hasConcepts = view.rows.some((row) => row.group === "Concepts");
+	const reviews = traceReviews(view), hasConcepts = reviews.concepts;
 	const empty = [...(hasConcepts ? [] : ["New concepts"]), ...(groups.length ? [] : ["Objectives stated", "Instruction", "Activities", "Knowledge checks"])];
 	const missing = [...(hasConcepts ? [] : ["no concepts review"]), ...(groups.length ? [] : ["no objective groups from an alignment review"])];
-	const emptyNote = empty.length ? `<p class="rule">The ${empty.length > 1 ? `${empty.slice(0, -1).join(", ")} and ${empty.at(-1)} columns are` : `${empty[0]} column is`} empty because this report has ${missing.join(" and ")}. Your AI assistant can run these model reviews with Trace.</p>` : "";
+	const chartRows = missing.length > 1 ? "the chart shows only the Course rows" : hasConcepts ? "the chart has no objective rows" : "the chart has no New concepts row";
+	const emptyNote = empty.length ? `<p class="rule">This report has ${missing.join(" and ")}, so ${chartRows}, and the ${empty.length > 1 ? `${empty.slice(0, -1).join(", ")} and ${empty.at(-1)} columns are` : `${empty[0]} column is`} empty in Table mode. Your AI assistant can run ${missing.length > 1 ? "these reviews" : "this review"} with Trace.</p>` : "";
 	return `<section aria-labelledby="trace">
-${viewBlock({ id: "trace", level: 2, headingId: "trace", title: "Course trace", question: groups.length ? "Where is each objective stated, taught, practised and checked?" : "Which pages introduce lessons, give practice and review?", lead: `${emptyNote}${method(`<p class="rule">Each column is one page. The Course rows mark each page's role:</p><ul class="rule"><li>Introduction: each lesson's first page, and pages that state objectives or orient learners.</li><li>Review and summary: review, reflection and summary pages.</li><li>Practice: pages with a knowledge check or activity.</li></ul><p class="rule">Objective rows come from the alignment review. A model groups the objectives and links each group to the instruction, activities and checks that serve it, so groups and links are interpretations.</p><ul class="rule"><li>Each objective group has one row. An indented group builds toward the group above it.</li><li>A page shows one mark per objective group. When the page has several, the chart shows the first of: knowledge check, activity, instruction, objective stated.</li><li>The table lists every objective link, each group's members and where each objective is stated.</li></ul>${groups.length ? `<p class="rule">To ask for a group to be split, comment on it.</p>` : ""}`)}`, chart, table: `${table}${objectiveTable}` })}
+${viewBlock({ readings: traceGuides(reviews), id: "trace", level: 2, headingId: "trace", title: "Course trace", question: groups.length ? "Where is each objective stated, taught, practised and checked?" : "Which pages introduce lessons, give practice and review?", lead: `${emptyNote}${method(`<p class="rule">Each column is one page. The Course rows mark each page's role:</p><ul class="rule"><li>Introduction: each lesson's first page, and pages that state objectives or orient learners.</li><li>Review and summary: review, reflection and summary pages.</li><li>Practice: pages with a knowledge check or activity.</li></ul><p class="rule">Objective rows come from the alignment review. A model groups the objectives and links each group to the instruction, activities and checks that serve it, so groups and links are interpretations.</p><ul class="rule"><li>Each objective group has one row. An indented group builds toward the group above it.</li><li>A page shows one mark per objective group. When the page has several, the chart shows the first of: knowledge check, activity, instruction, objective stated.</li><li>The table lists every objective link, each group's members and where each objective is stated.</li></ul>${groups.length ? `<p class="rule">To ask for a group to be split, comment on it.</p>` : ""}`)}`, chart, table: `${table}${objectiveTable}` })}
 </section>`;
 }
 
