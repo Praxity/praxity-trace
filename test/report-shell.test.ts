@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { previewText } from "../src/text.ts";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { anatomy } from "../src/anatomy.ts";
 import { emphasisView, renderEmphasis } from "../src/emphasis.ts";
@@ -213,10 +216,10 @@ test("a view renders its heading row, an icon switch and both representations", 
 	assert.doesNotMatch(viewBlock({ id: "t", level: 3, title: "T", table: "<table></table>" }), /seg-mode/);
 });
 
-test("heading rows keep title, question and controls as direct siblings, with the guide before the data", async () => {
+test("heading rows keep title, question and controls as direct siblings, with the disclosures after the data", async () => {
 	const { parseFragment } = await import("parse5");
-	const { viewBlock } = await import("../src/modes.ts");
-	const markup = viewBlock({ id: "anatomy", level: 3, title: "A title long enough to wrap", question: "What is here?", chart: "<svg></svg>", table: "<table></table>", after: '<div class="rhythm"></div>' });
+	const { method, viewBlock } = await import("../src/modes.ts");
+	const markup = viewBlock({ id: "anatomy", level: 3, title: "A title long enough to wrap", question: "What is here?", lead: `<p class="rule">One finding.</p>${method("<p>The counting rule.</p>")}`, chart: "<svg></svg>", table: "<table></table>", after: '<div class="rhythm"></div>' });
 	const root = parseFragment(markup).childNodes[0]!;
 	assert.ok("childNodes" in root);
 	const head = root.childNodes.find((node) => "tagName" in node && node.tagName === "div");
@@ -225,7 +228,10 @@ test("heading rows keep title, question and controls as direct siblings, with th
 	assert.deepEqual(children.map((node) => node.tagName), ["h3", "p", "div"]);
 	assert.equal(children[2]?.attrs.find(({ name }) => name === "class")?.value, "view-controls");
 	assert.doesNotMatch(markup, /view-title/);
-	assert.ok(markup.indexOf('class="method guide"') < markup.indexOf('class="mode-chart"'), "a view's guide opens with its introduction, before the data");
+	assert.ok(markup.indexOf("One finding.") < markup.indexOf('class="mode-chart"'), "the lead stays above the data");
+	assert.match(markup, /<div class="rhythm"><\/div><div class="view-notes"><details class="method"><summary>How this is counted<\/summary><p>The counting rule\.<\/p><\/details><details class="method guide"><summary>What to look for<\/summary>/, "both disclosures follow the data, in one row");
+	const only = viewBlock({ id: "readability", level: 3, title: "Table only", lead: method("<p>Rule.</p>"), table: "<table></table>" });
+	assert.ok(only.indexOf('class="mode-table only"') < only.indexOf('class="view-notes"'), "a table-only view's disclosures follow its table");
 });
 
 test("legend items keep symbol and label together", async () => {
@@ -347,6 +353,7 @@ test("without model reviews, views say what is empty and why, and questions prom
 	assert.deepEqual(traceGuideTerms(conceptsOnly), ["New concepts bunched on a few pages"]);
 	const reviewed = renderHtml({ ...buildReport(course.course, { schema: course.schema, studioVersion: course.studioVersion }, courseHash(course), shape, traceView(course, shape.lessons, { alignment, concepts }), languageView(course), emphasisView(course, concepts, alignment)), alignment, concepts, visuals });
 	assert.doesNotMatch(reviewed, /This report has no|columns? (are|is) empty in Table mode/);
+	assert.match(reviewed, /<p class="meta reviews"><strong>Reviews in this report\.<\/strong> Ran: Alignment, Concepts and Diagram opportunities\. Not run: Learner tasks, Terms and Confusable concepts\. Your AI assistant can run these with Trace\./);
 	assert.deepEqual(traceGuideTerms(reviewed), ["Objectives stated but never practised or checked", "Long stretches of instruction with no activity or check", "New concepts bunched on a few pages"]);
 	assert.match(reviewed, /<p class="view-question">Where is each objective stated, taught, practised and checked\?<\/p>/);
 	assert.match(reviewed, /<p class="view-question">What does the course emphasise, and where could a diagram carry the text\?<\/p>/);
@@ -421,4 +428,30 @@ test("course and model text cannot add markup or script to report.html", async (
 	});
 	assert.ok(page.includes("&#60;img src=x"), "the payload reaches the page as text");
 	assert.doesNotMatch(page, /<img src=x|<script>alert/);
+});
+
+test("the head keeps one meta line and the reviews in this report, and About this report holds the rest", (context) => {
+	const directory = mkdtempSync(join(tmpdir(), "trace-head-"));
+	context.after(() => rmSync(directory, { recursive: true, force: true }));
+	const run = spawnSync(process.execPath, ["src/cli.ts", "report", "test/fixtures/lantern-marsh/inspect.json", "--out", directory], { encoding: "utf8" });
+	assert.equal(run.status, 0, run.stderr);
+	const page = readFileSync(join(directory, "report.html"), "utf8");
+	const head = page.slice(page.indexOf('<div class="report-head">'), page.indexOf("</div>", page.indexOf('<div class="report-head">')));
+	assert.equal([...head.matchAll(/<p class="meta">/g)].length, 2);
+	assert.match(head, /<p class="meta">9 lessons, 37 pages\. Page numbers read lesson\.page: 3\.9 is lesson 3, page 9\.<\/p>\n<p class="meta">Word counts, block counts and times can be low, for the reasons in the <a href="#coverage">coverage note<\/a>\.<\/p>/);
+	assert.match(head, /<p class="meta reviews"><strong>Reviews in this report\.<\/strong> Ran: none\. Not run: Alignment, Learner tasks, Concepts, Terms, Diagram opportunities and Confusable concepts\. Your AI assistant can run these with Trace\. Can't run: Masked item-cue probe \(English not confirmed\)\. See <a href="#item-cues">Item cues<\/a> for what to change\.<\/p>/);
+	assert.doesNotMatch(head, /Coverage note|Read from Studio|source-evidence/);
+	const about = page.slice(page.indexOf('<section class="about" aria-labelledby="about">'));
+	assert.equal(page.lastIndexOf("<section"), page.indexOf('<section class="about" aria-labelledby="about">'), "About this report is the last section");
+	assert.match(about, /<h2 id="about">About this report<\/h2>/);
+	assert.match(about, /<div id="coverage"><p class="rule"><strong>Coverage note\.<\/strong>/);
+	assert.match(about, /<summary>Media files, assessment groups and narration recordings<\/summary>[\s\S]*<h3 id="assessment-groups">Assessment groups<\/h3>/);
+	assert.match(about, /<p class="meta">Read from Studio 0\.3\.0, course revision <code>0d6938468559<\/code>\.<\/p>/);
+	assert.match(page, /<li><a class="" href="#about" aria-label="About this report"><span class="toc-label">About this report<\/span><\/a><\/li><\/ul><\/nav>/);
+	assert.match(page, /A bank is an <a href="#assessment-groups">assessment group<\/a>/);
+	const exported = join(directory, "html");
+	assert.equal(spawnSync(process.execPath, ["src/cli.ts", "report", "test/fixtures/html/studio", "--out", exported], { encoding: "utf8" }).status, 0);
+	const fromHtml = readFileSync(join(exported, "report.html"), "utf8");
+	assert.match(fromHtml, / Can't run: Item-cue probes \(this report was built from an HTML export\)\. Ask your AI assistant to build the report from Studio's inspect file\.<\/p>/);
+	assert.match(fromHtml, /<p class="meta">Read from an HTML export, course revision <code>/);
 });

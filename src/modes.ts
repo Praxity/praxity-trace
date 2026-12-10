@@ -145,9 +145,20 @@ export function outline(draw: () => string): { html: string; entries: OutlineEnt
 	}
 }
 
+function splitMethods(html: string): [string, string] {
+	const cuts = parseFragment(html, { sourceCodeLocationInfo: true }).childNodes
+		.filter((node): node is Tag => isElement(node) && node.tagName === "details" && (attribute(node, "class") ?? "").split(" ").includes("method"))
+		.map((node) => [node.sourceCodeLocation!.startOffset, node.sourceCodeLocation!.endOffset] as const);
+	let rest = "", from = 0;
+	for (const [start, end] of cuts) { rest += html.slice(from, start); from = end; }
+	return [rest + html.slice(from), cuts.map(([start, end]) => html.slice(start, end)).join("")];
+}
+
 export function viewBlock(options: ViewOptions): string {
 	const { id, level, title, headingId, question, controls = "", chart } = options;
-	const [lead, table, after] = [options.lead ?? "", options.table, options.after ?? ""].map(reflowTables);
+	const [leadText, methods] = splitMethods(options.lead ?? "");
+	const [lead, table, after, counted] = [leadText, options.table, options.after ?? "", methods].map(reflowTables);
+	const notes = `${counted}${guide(id, options.readings)}`;
 	drawn?.push({ title, level, anchor: headingId ?? `view-${id}`, view: id });
 	const heading = `<h${level}${headingId ? ` id="${esc(headingId)}"` : ""}>${esc(title)}</h${level}>`;
 	return `<div class="view" id="view-${esc(id)}" data-view="${esc(id)}">
@@ -155,9 +166,9 @@ export function viewBlock(options: ViewOptions): string {
 		{ value: "chart", label: "Chart", icon: "chart-bar", checked: true },
 		{ value: "table", label: "Table", icon: "table" },
 	], "seg-mode")}<div class="lesson-filter" data-filter-view="${esc(id)}"></div></div></div>
-${lead}${guide(id, options.readings)}${chart === undefined ? `<div class="mode-table only">${table}</div>` : `<p class="mode-narrow-note">This screen is too narrow for the chart, so the table is shown.</p>
+${lead}${chart === undefined ? `<div class="mode-table only">${table}</div>` : `<p class="mode-narrow-note">This screen is too narrow for the chart, so the table is shown.</p>
 <div class="mode-chart">${chart}</div>
-<div class="mode-table">${table}</div>`}${after}
+<div class="mode-table">${table}</div>`}${after}${notes ? `<div class="view-notes">${notes}</div>` : ""}
 </div>`;
 }
 
@@ -271,7 +282,7 @@ export const MODES_STYLE = `
 .view:has(>.view-head .seg-mode input[value=chart]:checked) [data-guide-mode=table],.view:has(input[name=pace-view][value=page]:checked) [data-guide-pace=cumulative],.view:has(>.view-head .seg-mode input[value=table]:checked) [data-guide-pace=cumulative]{display:none}
 .legend-item{white-space:nowrap;display:inline-flex;align-items:center}
 .mode-narrow-note{display:none;color:var(--ink-2);font-size:.85rem}
-@media (max-width:600px){.view>.mode-chart{display:none!important}.view>.mode-table{display:block!important}.view-head .seg-mode{display:none}.mode-narrow-note{display:block}.view [data-guide-mode=table]{display:block!important}.view [data-guide-pace=cumulative]{display:none!important}}
+@media (max-width:600px){.view{display:flex;flex-direction:column}.view>:is(:has(~.mode-narrow-note,~.mode-table.only),.view-notes){order:-1}.view>.mode-chart{display:none!important}.view>.mode-table{display:block!important}.view-head .seg-mode{display:none}.mode-narrow-note{display:block}.view [data-guide-mode=table]{display:block!important}.view [data-guide-pace=cumulative]{display:none!important}}
 /* Table reflow (reflowTables). Tables stack at the width where charts give way to tables: below it
    most tables' columns no longer fit, and WCAG 1.4.10 asks for no sideways scrolling at 320 CSS px.
    Wider screens keep columns and scroll wide tables sideways. Each row becomes "column: value"

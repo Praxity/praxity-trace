@@ -16,8 +16,8 @@ import { LANGUAGE_STYLE, type LanguageView } from "./language.ts";
 import { EMPHASIS_STYLE, type EmphasisView } from "./emphasis.ts";
 import { CONCEPTS_STYLE, type ConceptsView } from "./concepts-view.ts";
 import { TASKS_STYLE, type TasksView } from "./tasks.ts";
-import { FILTER_ALL, method, MODES_ALL, MODES_SCRIPT, MODES_STYLE, outline } from "./modes.ts";
-import { SECTIONS } from "./sections.ts";
+import { FILTER_ALL, method, MODES_ALL, MODES_SCRIPT, MODES_STYLE, outline, sectionHead } from "./modes.ts";
+import { reviewStatus, SECTIONS, type Unavailable } from "./sections.ts";
 import { SCROLL_HINT_SCRIPT, SCROLL_HINT_STYLE } from "./scrollhint.ts";
 import { COMMENTS_MARKUP, COMMENTS_SCRIPT, COMMENTS_STYLE } from "./comments.ts";
 import { THEME_HEAD_SCRIPT, THEME_SCRIPT, THEME_STYLE, THEME_SWITCH, themeable } from "./theme.ts";
@@ -110,7 +110,10 @@ body{margin:0;background:var(--surface)}
 .report-content h1{font-size:1.875rem;line-height:1.2;font-weight:650;letter-spacing:-.015em;margin:0 0 .4rem}
 .meta{margin:0 0 1rem;color:var(--ink-2);font-size:.9rem}
 .lesson-key{display:flex;flex-wrap:wrap;gap:.35rem 1.25rem;margin:0;padding:0;list-style:none;font-size:.875rem;color:var(--ink-2)}
-.lesson-key li{display:flex;gap:.4rem}.lesson-code{font-weight:650;color:var(--ink);font-variant-numeric:tabular-nums}
+.lesson-key li{display:flex;gap:.4rem}
+.report-head>.meta{margin:0}.report-head>:is(.lesson-key,.reviews){margin-top:1rem}.report-head>.reviews{max-width:46rem}
+.report-content .about>*{margin-block:0}.report-content .about>*+*{margin-block-start:var(--space-3)}
+.cue-matrix td.zero{color:var(--muted)}.cue-matrix td.flagged{font-weight:650}.lesson-code{font-weight:650;color:var(--ink);font-variant-numeric:tabular-nums}
 /* Sections and views */
 .report-content > section{display:flow-root;margin:0;padding:0;border:0}
 .report-content > section + section{margin-block-start:var(--space-6);padding-block-start:var(--space-4);border-block-start:1px solid var(--grid)}
@@ -126,10 +129,10 @@ body{margin:0;background:var(--surface)}
 .report-content .section-head + :is(.view,.recommendation-list){margin-block-start:var(--space-4)}
 .report-content .view + :is(.view,.generated-summary),.report-content .generated-summary + .view{margin-block-start:var(--space-5)}
 .report-content .view > *{margin-block:0}
-.report-content .view > .view-head + :is(.rule,.method,.table-wrap,.scroll-frame,.chart-title){margin-block-start:var(--space-2)}
-.report-content .view > :is(.rule,.table-wrap,.scroll-frame) + .method{margin-block-start:var(--space-4)}
-.report-content .view > .method + .method{margin-block-start:var(--space-1)}
-.report-content .view > :is(.mode-chart,.mode-table,.rhythm,.guide){margin-block-start:var(--space-4)}
+.report-content .view > .view-head + :is(.rule,.table-wrap,.scroll-frame,.chart-title){margin-block-start:var(--space-2)}
+.report-content .view > :is(.mode-chart,.mode-table,.mode-table + *,.view-notes){margin-block-start:var(--space-4)}
+.report-content .view-notes{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--space-1) var(--space-4)}
+.report-content .view-notes>details[open]{flex-basis:100%}
 .report-content :is(.mode-chart,.mode-table,.pace-mode,.avail-mode,.lesson-variant) > *{margin-block:0}
 .report-content :is(.mode-chart,.mode-table,.pace-mode,.avail-mode,.lesson-variant) > * + *{margin-block-start:var(--space-2)}
 .report-content .mode-chart > :is(.pace-mode,.avail-mode){margin-block-start:0}
@@ -359,10 +362,13 @@ tip.addEventListener('pointerleave', () => hide());
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && !tip.hidden) { dismissed = true; hide(true); }
 });
+document.addEventListener('click', event => {
+  const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href^="#"]') : null;
+  for (let details = link ? document.getElementById(link.hash.slice(1))?.closest('details') : null; details; details = details.parentElement?.closest('details')) details.open = true;
+});
 const links = [...document.querySelectorAll<HTMLAnchorElement>('.views a')];
 const headings = links.map(link => document.getElementById(link.hash.slice(1)));
 links.forEach((link, index) => link.addEventListener('click', () => {
-  headings[index]?.closest('details')?.setAttribute('open', '');
   const panel = headings[index]?.closest('.mode-table,.mode-chart');
   const input = panel?.closest('.view')?.querySelector<HTMLInputElement>(':scope > .view-head .seg-mode input[value="' + (panel?.classList.contains('mode-table') ? 'table' : 'chart') + '"]');
   if (input) { input.checked = true; requestAnimationFrame(() => { sizeTables(); headings[index]?.scrollIntoView(); }); }
@@ -478,10 +484,25 @@ function expandedEvidence(report: Report): string {
 	const status = (source: TypedMedia["source"]) => source ? `${source.uri} (${MEDIA_STATUS[source.availability]})` : "no file given";
 	const anchor = (saved: TypedNarration["unresolvedAnchor"]) => [saved?.type ?? saved?.kind, saved?.label ? `"${saved.label}"` : null, saved?.page != null ? `page ${saved.page}` : null].filter(Boolean).join(", ");
 	return `<details class="source-evidence"><summary>Media files, assessment groups and narration recordings</summary>
-<h2>Media files</h2>${media.length ? `<ul>${media.map(item => `<li><span data-page="${pageKey(item.lesson, item.page)}">${pageKey(item.lesson, item.page)}</span> ${esc(item.kind)}: ${esc(status(item.source))}, <code>${esc(sourceLabel(item.location))}</code>${item.alt !== null ? `<br>Alt text: ${esc(item.alt)}` : ""}${item.description ? `<br>Description: ${esc(formattedText(item.description))}` : ""}${item.caption ? `<br>Caption: ${esc(formattedText(item.caption))}` : ""}${item.transcript ? `<br>Transcript: ${esc(formattedText(item.transcript))}` : ""}${item.captionTracks.length ? `<br>Caption tracks, not read: ${item.captionTracks.map(track => esc(status(track.source))).join("; ")}` : ""}</li>`).join("")}</ul>` : `<p>The course has no media files.</p>`}
-<h2>Assessment groups</h2>${groups.length ? `<p>A group sets how its questions are scored together. It is not a question itself.</p><ul>${groups.map(group => `<li><code>${esc(sourceLabel(group.location))}</code>, ${group.mode === "all" ? "learners answer every question" : group.mode === "oneOf" ? "learners choose one question, and only that one is scored" : `mode: ${esc(group.mode)}`}, ${group.aggregation === "mean-of-scored-member-percentages" ? "scored as the mean percentage of its scored questions" : esc(group.aggregation)}. Questions: ${group.memberRefs.map(ref => esc(ref)).join(", ") || "none"}${group.unresolvedMemberCount ? `, plus ${group.unresolvedMemberCount} not found` : ""}.</li>`).join("")}</ul>` : `<p>The course has no assessment groups.</p>`}
-<h2>Recorded narration times</h2>${recorded.length ? `<p>Studio stored these times when it matched narration audio to its script. Each marks where that match ended, not the length of the audio file, so Trace uses it neither for narration time nor to measure speaking rate.</p><ul>${recorded.map(item => `<li><span data-page="${pageKey(item.lesson, item.page)}">${pageKey(item.lesson, item.page)}</span> <code>${esc(sourceLabel(item.location))}</code>: ${item.seconds} s recorded.</li>`).join("")}</ul>` : `<p>No narration linked to a page has a recorded time.</p>`}
-<h2>Narration not linked to a page</h2>${unlinked.length ? `<p>These scripts were attached to a block or page that is no longer in the course, so Trace cannot tell whether learners hear them. They are not counted as narration.</p><ul>${unlinked.map(item => `<li>L${item.lesson} <code data-source-file="${esc(item.location?.file ?? "")}" data-source-line="${item.location?.startLine ?? ""}">${esc(sourceLabel(item.location))}</code>, last attached to ${esc(anchor(item.unresolvedAnchor) || "an unknown block")}. ${item.value ? `Script: ${esc(item.value)}` : "No script."} Audio: ${esc(status(item.audio ?? null))}${item.duration ? `, matched to its script up to ${item.duration.seconds} s, not the file length` : ""}.</li>`).join("")}</ul>` : `<p>Every narration script is linked to a block or page.</p>`}</details>`;
+<h3>Media files</h3>${media.length ? `<ul>${media.map(item => `<li><span data-page="${pageKey(item.lesson, item.page)}">${pageKey(item.lesson, item.page)}</span> ${esc(item.kind)}: ${esc(status(item.source))}, <code>${esc(sourceLabel(item.location))}</code>${item.alt !== null ? `<br>Alt text: ${esc(item.alt)}` : ""}${item.description ? `<br>Description: ${esc(formattedText(item.description))}` : ""}${item.caption ? `<br>Caption: ${esc(formattedText(item.caption))}` : ""}${item.transcript ? `<br>Transcript: ${esc(formattedText(item.transcript))}` : ""}${item.captionTracks.length ? `<br>Caption tracks, not read: ${item.captionTracks.map(track => esc(status(track.source))).join("; ")}` : ""}</li>`).join("")}</ul>` : `<p>The course has no media files.</p>`}
+<h3 id="assessment-groups">Assessment groups</h3>${groups.length ? `<p>A group sets how its questions are scored together. It is not a question itself.</p><ul>${groups.map(group => `<li><code>${esc(sourceLabel(group.location))}</code>, ${group.mode === "all" ? "learners answer every question" : group.mode === "oneOf" ? "learners choose one question, and only that one is scored" : `mode: ${esc(group.mode)}`}, ${group.aggregation === "mean-of-scored-member-percentages" ? "scored as the mean percentage of its scored questions" : esc(group.aggregation)}. Questions: ${group.memberRefs.map(ref => esc(ref)).join(", ") || "none"}${group.unresolvedMemberCount ? `, plus ${group.unresolvedMemberCount} not found` : ""}.</li>`).join("")}</ul>` : `<p>The course has no assessment groups.</p>`}
+<h3>Recorded narration times</h3>${recorded.length ? `<p>Studio stored these times when it matched narration audio to its script. Each marks where that match ended, not the length of the audio file, so Trace uses it neither for narration time nor to measure speaking rate.</p><ul>${recorded.map(item => `<li><span data-page="${pageKey(item.lesson, item.page)}">${pageKey(item.lesson, item.page)}</span> <code>${esc(sourceLabel(item.location))}</code>: ${item.seconds} s recorded.</li>`).join("")}</ul>` : `<p>No narration linked to a page has a recorded time.</p>`}
+<h3>Narration not linked to a page</h3>${unlinked.length ? `<p>These scripts were attached to a block or page that is no longer in the course, so Trace cannot tell whether learners hear them. They are not counted as narration.</p><ul>${unlinked.map(item => `<li>L${item.lesson} <code data-source-file="${esc(item.location?.file ?? "")}" data-source-line="${item.location?.startLine ?? ""}">${esc(sourceLabel(item.location))}</code>, last attached to ${esc(anchor(item.unresolvedAnchor) || "an unknown block")}. ${item.value ? `Script: ${esc(item.value)}` : "No script."} Audio: ${esc(status(item.audio ?? null))}${item.duration ? `, matched to its script up to ${item.duration.seconds} s, not the file length` : ""}.</li>`).join("")}</ul>` : `<p>Every narration script is linked to a block or page.</p>`}</details>`;
+}
+
+function reviewsLine(report: Report): string {
+	const { ran, notRun, cantRun, doesNotApply } = reviewStatus(report);
+	const names = (items: string[]) => items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : items[0] ?? "none";
+	const unavailable = (label: string, items: Unavailable[]) => items.map((item) => ` ${label}: ${esc(item.review)} (${esc(item.reason)}).${item.next ? ` ${item.next}` : ""}`).join("");
+	return `<p class="meta reviews"><strong>Reviews in this report.</strong> Ran: ${esc(names(ran))}.${notRun.length ? ` Not run: ${esc(names(notRun))}. Your AI assistant can run ${notRun.length > 1 ? "these" : "this"} with Trace.` : ""}${unavailable("Can't run", cantRun)}${unavailable("Doesn't apply", doesNotApply)}</p>`;
+}
+
+function about(report: Report): string {
+	return `<section class="about" aria-labelledby="about">
+${sectionHead("about", "About this report", "What did Trace read, and what did it leave out?")}
+${report.coverage ? coverageNote(report) : ""}${report.source.projectionVersion === 2 ? expandedEvidence(report) : ""}
+<p class="meta">Read from ${report.source.schema === "praxity-html/0" ? "an HTML export" : `Studio ${esc(report.source.studioVersion)}`}, course revision <code>${report.courseHash.slice(0, 12)}</code>.</p>
+</section>`;
 }
 
 export function renderHtml(report: Report): string {
@@ -490,23 +511,21 @@ export function renderHtml(report: Report): string {
 		pageKey(index + 1, page.number),
 		{ lesson: index + 1, lessonTitle: lesson.title, number: page.number, title: page.title, lines: page.preview?.lines ?? [], narrated: page.preview?.narrated ?? page.narrationSeconds > 0, checks: page.preview?.checks ?? 0, activities: page.preview?.activities ?? 0, unknownResponses: page.preview?.unknownResponses, partial: page.measurementStatus === "partial" },
 	])));
-	const { html: body, entries } = outline(() => SECTIONS.filter((section) => report.tasks || section.views[0]?.id !== "tasks").map((section) => section.render(report)).join("\n"));
+	const { html: body, entries } = outline(() => `${SECTIONS.filter((section) => report.tasks || section.views[0]?.id !== "tasks").map((section) => section.render(report)).join("\n")}\n${about(report)}`);
 	const recommendations = report.recommendations ? `${renderRecommendations(report.recommendations, new Map(entries.flatMap((entry) => (entry.view ? [[entry.view, esc(entry.title)] as const] : []))))}\n` : "";
 	const html = `<!doctype html>
 <html lang="${esc(report.course.locale)}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(report.course.title)} · Praxity Trace</title><script>${THEME_HEAD_SCRIPT}</script><style>${themeable(`${STYLE}${ALIGNMENT_STYLE}${CONCEPTS_STYLE}${LANGUAGE_STYLE}${EMPHASIS_STYLE}${TERMS_STYLE}${VISUALS_STYLE}${TRACE_STYLE}${FLOW_STYLE}${SPACING_STYLE}${AVAILABILITY_STYLE}${RECOMMENDATIONS_STYLE}${DISTINCTIONS_STYLE}${MODES_STYLE}${SCROLL_HINT_STYLE}${COMMENTS_STYLE}${report.tasks ? TASKS_STYLE : ""}`)}${THEME_STYLE}${report.source.projectionVersion === 2 ? `.source-evidence{max-width:46rem;overflow-wrap:anywhere}.source-evidence h2{font-size:1rem;margin:1rem 0 .25rem}.source-evidence ul{padding-left:1.25rem;margin:.25rem 0}.source-evidence li+li{margin-top:.5rem}` : ""}</style></head>
+<title>${esc(report.course.title)} · Praxity Trace</title><script>${THEME_HEAD_SCRIPT}</script><style>${themeable(`${STYLE}${ALIGNMENT_STYLE}${CONCEPTS_STYLE}${LANGUAGE_STYLE}${EMPHASIS_STYLE}${TERMS_STYLE}${VISUALS_STYLE}${TRACE_STYLE}${FLOW_STYLE}${SPACING_STYLE}${AVAILABILITY_STYLE}${RECOMMENDATIONS_STYLE}${DISTINCTIONS_STYLE}${MODES_STYLE}${SCROLL_HINT_STYLE}${COMMENTS_STYLE}${report.tasks ? TASKS_STYLE : ""}`)}${THEME_STYLE}${report.source.projectionVersion === 2 ? `.source-evidence{max-width:46rem;overflow-wrap:anywhere}.source-evidence h3{font-size:1rem;margin:1rem 0 .25rem}.source-evidence ul{padding-left:1.25rem;margin:.25rem 0}.source-evidence li+li{margin-top:.5rem}` : ""}</style></head>
 <body><main class="viz-root">
 <header class="topbar"><p class="topbar-title"><span class="product">Praxity Trace</span><span class="course">${esc(report.course.title)}</span></p><div class="topbar-controls">${MODES_ALL}${FILTER_ALL}${THEME_SWITCH}${COMMENTS_MARKUP}</div></header>
 <!-- contents rail -->
 <div class="report-content">
 <div class="report-head">
 <h1>${esc(report.course.title)}</h1>
-${report.coverage ? coverageNote(report) : ""}
 <p class="meta">${report.anatomy.length} ${report.anatomy.length === 1 ? "lesson" : "lessons"}, ${pages} ${pages === 1 ? "page" : "pages"}. Page numbers read lesson.page: 3.9 is lesson 3, page 9.</p>
-<p class="meta">Read from Studio ${esc(report.source.studioVersion)}, course revision <code>${report.courseHash.slice(0, 12)}</code>.</p>
-<ol class="lesson-key">${report.anatomy.map((lesson, index) => `<li><span class="lesson-code">L${index + 1}</span>${esc(lessonTitle(index + 1, lesson.title))}</li>`).join("")}</ol>${report.source.projectionVersion === 2 ? `
-${expandedEvidence(report)}` : ""}
+${report.coverage ? `<p class="meta">Word counts, block counts and times can be low, for the reasons in the <a href="#coverage">coverage note</a>.</p>\n` : ""}<ol class="lesson-key">${report.anatomy.map((lesson, index) => `<li><span class="lesson-code">L${index + 1}</span>${esc(lessonTitle(index + 1, lesson.title))}</li>`).join("")}</ol>
+${reviewsLine(report)}
 </div>
 ${recommendations}${body}
 <footer>Praxity Trace by Ariel Harlap · <a href="https://github.com/Praxity/praxity-trace">github.com/Praxity/praxity-trace</a></footer>

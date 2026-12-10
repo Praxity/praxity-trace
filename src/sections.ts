@@ -12,7 +12,7 @@ import { renderSpacing } from "./spacing.ts";
 import { renderTrace } from "./trace.ts";
 import { renderVisuals } from "./visuals.ts";
 import { renderTasks } from "./tasks.ts";
-import { renderItemCues } from "./item-cues-view.ts";
+import { renderItemCues, UNAVAILABLE } from "./item-cues-view.ts";
 
 export interface Section {
 	views: Array<{ id: ViewId; present: (report: Report) => boolean }>;
@@ -42,7 +42,7 @@ export const SECTIONS: Section[] = [
 				report.alignment ? renderAlignment(report.alignment, (positions) => (report.availability ? renderAvailability(report.availability, positions) : "")) : "",
 	},
 	{ views: [{ id: "tasks", present: (report) => Boolean(report.tasks) }], render: (report) => report.tasks ? `<section aria-labelledby="tasks">${renderTasks(report.tasks)}</section>` : "" },
-	{ views: [{ id: "item-cues", present: (report) => Boolean(report.itemCues && (report.itemCues.course.count || report.itemCues.excluded.length)) }], render: (report) => report.itemCues ? renderItemCues(report.itemCues) : "" },
+	{ views: [{ id: "item-cues", present: (report) => Boolean(report.itemCues && (report.itemCues.course.count || report.itemCues.excluded.length)) }], render: (report) => report.itemCues ? renderItemCues(report.itemCues, report.source.projectionVersion === 2) : "" },
 	{
 		views: [
 			{ id: "concepts", present: (report) => Boolean(report.concepts) },
@@ -81,3 +81,32 @@ export const SECTIONS: Section[] = [
 
 export const presentViews = (report: Report): ViewId[] =>
 	SECTIONS.flatMap((section) => section.views.filter((view) => view.present(report)).map((view) => view.id));
+
+export interface Unavailable { review: string; reason: string; next: string }
+export interface ReviewStatus { ran: string[]; notRun: string[]; cantRun: Unavailable[]; doesNotApply: Unavailable[] }
+
+const MODEL_REVIEWS: Array<[string, (report: Report) => unknown]> = [
+	["Alignment", (report) => report.alignment],
+	["Learner tasks", (report) => report.tasks],
+	["Concepts", (report) => report.concepts],
+	["Terms", (report) => report.terms],
+	["Diagram opportunities", (report) => report.visuals],
+	["Confusable concepts", (report) => report.distinctions],
+];
+
+export function reviewStatus(report: Report): ReviewStatus {
+	const status: ReviewStatus = { ran: [], notRun: [], cantRun: [], doesNotApply: [] };
+	for (const [review, present] of MODEL_REVIEWS) (present(report) ? status.ran : status.notRun).push(review);
+	const cues = report.itemCues, probes = "Item-cue probes", seeCues = `See <a href="#item-cues">Item cues</a> for what to change.`;
+	if (!cues || (!cues.course.count && !cues.excluded.length)) status.doesNotApply.push({ review: probes, reason: "the course has no choice questions", next: "" });
+	else if (report.source.schema === "praxity-html/0") status.cantRun.push({ review: probes, reason: "this report was built from an HTML export", next: "Ask your AI assistant to build the report from Studio's inspect file." });
+	else if (report.source.projectionVersion !== 2) status.cantRun.push({ review: probes, reason: "Trace was given no answer keys", next: "Update Studio, then ask your AI assistant to inspect the course again." });
+	else if (!cues.course.count) status.cantRun.push({ review: probes, reason: "Trace couldn't check any choice question", next: seeCues });
+	else {
+		const scored = [cues.course, ...cues.banks].some((row) => row.probeStatus === "Probes scored");
+		if (scored) status.ran.push(probes);
+		if (!cues.course.masked.applies) status.cantRun.push({ review: "Masked item-cue probe", reason: UNAVAILABLE[cues.course.masked.reason], next: seeCues });
+		else if (!scored) status.notRun.push(probes);
+	}
+	return status;
+}

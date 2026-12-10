@@ -75,6 +75,21 @@ test("larger report keeps visual tables decorative and disclosures reachable", {
 				if (width === 320) assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, "Disclosure sizing must preserve narrow report reflow");
 			}
 		});
+		await context.test("disclosures follow the data, except on narrow screens where they stay above the stacked table", async () => {
+			await page.locator('input[name="mode-all"][value="table"]').check();
+			for (const width of [1440, 600, 320]) {
+				await page.setViewportSize({ width, height: 900 });
+				const order = await page.locator(".view").evaluateAll(views => views.flatMap(view => {
+					const notes = view.querySelector(":scope > .view-notes"), table = view.querySelector(":scope > .mode-table");
+					if (!notes || !table?.getClientRects().length) return [];
+					return [{ view: view.id, notesFirst: notes.getBoundingClientRect().bottom <= table.getBoundingClientRect().top }];
+				}));
+				assert.ok(order.length > 5, "Fixture must have views with disclosures and tables");
+				assert.deepEqual(order.filter(item => item.notesFirst !== (width <= 600)), [], `${width} CSS px: disclosures ${width <= 600 ? "above" : "below"} the table`);
+			}
+			await page.setViewportSize({ width: 1440, height: 900 });
+			await page.locator('input[name="mode-all"][value="chart"]').check();
+		});
 		await context.test("the lesson filter hides rows and items from other lessons, then resets", async () => {
 			await page.setViewportSize({ width: 1440, height: 900 });
 			const menu = page.locator('.lesson-filter[data-filter-view="all"] > details');
