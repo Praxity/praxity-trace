@@ -114,4 +114,4 @@ One meaning per symbol across every view:
 | Concept example, mention or recap | small filled grey circle |
 | Something to look at | orange (never used for an ordinary category) |
 
-Pages read "3.9" (lesson 3, page 9), a convention the report head states once; sentence ids extend it as "3.9.s2" (n for narration, t for transcript). Lessons read "L3", and lesson headings "L3 · Title".
+Pages read "3.9" (lesson 3, page 9), a convention the report head states once; sentence ids extend it as "3.9.s2" (n for narration, t for transcript, q for question text). Lessons read "L3", and lesson headings "L3 · Title".

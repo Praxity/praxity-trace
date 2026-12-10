@@ -30,7 +30,7 @@ export interface Comment {
 const positive = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0;
 
 export function isSentenceId(value: unknown): value is string {
-	return typeof value === "string" && /^(?:[1-9]\d*\.[1-9]\d*\.[snt]|L[1-9]\d*\.p[1-9]\d*\.s)[1-9]\d*$/.test(value);
+	return typeof value === "string" && /^(?:[1-9]\d*\.[1-9]\d*\.[sntq]|L[1-9]\d*\.p[1-9]\d*\.s)[1-9]\d*$/.test(value);
 }
 
 export function commentsFile(value: unknown): CommentsFile {
@@ -246,11 +246,11 @@ export function commentsClient() {
   };
   const anchorOf = (element: Element, quote: Comment["quote"]): Anchor["data"] => {
     const section = sectionOf(element);
-    const row = element.closest('li[id],tr');
+    const row = element.closest('li[id],li[data-sentence],tr');
     const location = element.closest<HTMLElement>('[data-page]') || row?.querySelector<HTMLElement>('[data-page]');
-    const sentence = sentenceId(element.closest<HTMLElement>('li[id]')?.id) || sentenceId(element.closest('code')?.textContent) ||
+    const sentence = sentenceId(element.closest<HTMLElement>('li[id]')?.id) || sentenceId(element.closest<HTMLElement>('li[data-sentence]')?.dataset.sentence) || sentenceId(element.closest('code')?.textContent) ||
       sentenceId(row?.querySelector('code')?.textContent);
-    const page = pageOf(location?.dataset.page) || (sentence ? pageOf(sentence.replace(/^(\d+)\.(\d+)\.[snt]\d+$/, '$1.$2')) : null);
+    const page = pageOf(location?.dataset.page) || (sentence ? pageOf(sentence.replace(/^(\d+)\.(\d+)\.[sntq]\d+$/, '$1.$2')) : null);
     const lane = element.closest('g')?.querySelector<SVGElement>('text.lane');
     const rowLabel = rowText(row) || (lane && label(lane)) || null;
     const ownLabel = label(element) || rowLabel;
@@ -313,7 +313,7 @@ export function commentsClient() {
     if (comment.view && !heading) return [];
     const matches: Element[] = [];
     if (comment.target.sentence) {
-      const sentence = document.getElementById(comment.target.sentence);
+      const sentence = document.getElementById(comment.target.sentence) || scope.querySelector(`li[data-sentence="${CSS.escape(comment.target.sentence)}"]`);
       if (sentence && scope.contains(sentence)) matches.push(sentence);
     }
     const quoted = findQuote(scope, comment.quote);
@@ -532,7 +532,7 @@ export function commentsClient() {
   document.getElementById('comments-composer-close')?.addEventListener('click', () => closeComposer());
   panel.addEventListener('keydown', event => { if (event.key === 'Escape' && composer.hidden) setPanel(false); });
   content.addEventListener('focusin', event => {
-    if (event.target instanceof Element && event.target.closest('[data-page],tr,li[id],section[aria-labelledby]')) {
+    if (event.target instanceof Element && event.target.closest('[data-page],tr,li[id],li[data-sentence],section[aria-labelledby]')) {
       lastFocused = event.target;
       focusedButton.disabled = false;
     }

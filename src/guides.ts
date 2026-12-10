@@ -85,6 +85,11 @@ export const GUIDES = {
 		{ see: "Clusters of possible passive patterns or front-loaded sentences", could: "Open the examples below that lesson's counts and check whether the marked wording hides the actor or delays the main point." },
 		{ see: "The same construction repeating in one lesson", could: "Read the examples together and check whether the same revision would clarify each one." },
 	],
+	"page-review": [
+		{ see: "A page with several counts at once", could: "Open its sentences below the chart and check which wording a learner must work through before the task itself." },
+		{ see: "Flagged sentences in questions", could: "Read the question and its options and check whether the wording, rather than the skill, decides who answers correctly." },
+		{ see: "Counts rising in later lessons", could: "Compare a late page with an early one and check whether the extra length carries new content." },
+	],
 	vocabulary: [
 		{ see: "A lesson with many rare words", could: "Inspect the rare-word list and check how the lesson explains its subject terms." },
 		{ see: "Rare words with no glossary tooltip", could: "Check whether the nearby text explains the word or uses it as an example." },

@@ -69,11 +69,11 @@ test("prepare --comments adds only that view's comments to the prompt", async ()
 });
 
 test("a comment can point at an on-screen, narration or transcript sentence, and older saved ids still read", () => {
-	for (const sentence of ["3.9.s2", "3.9.n1", "3.9.t2", "L3.p9.s2"]) {
+	for (const sentence of ["3.9.s2", "3.9.n1", "3.9.t2", "3.9.q1", "L3.p9.s2"]) {
 		assert.equal(isSentenceId(sentence), true);
 		assert.equal(parseComments(changed((file) => { file.comments[0]!.target.sentence = sentence; })).comments[0]?.target.sentence, sentence);
 	}
-	for (const sentence of ["3.9", "3.9.x2", "L3 p9", "0.9.s2", "0.9.t2", "3.0.t2", "3.9.t0", "3.9.t02", "3.9.t-2", "3.9.t2.1", "L3.p9.t2"]) {
+	for (const sentence of ["3.9", "3.9.x2", "L3 p9", "0.9.s2", "0.9.t2", "3.0.t2", "3.9.t0", "3.9.q0", "3.9.t02", "3.9.t-2", "3.9.t2.1", "L3.p9.t2"]) {
 		assert.equal(isSentenceId(sentence), false);
 		assert.throws(() => parseComments(changed((file) => { file.comments[0]!.target.sentence = sentence; })), /Invalid comment target/);
 	}
