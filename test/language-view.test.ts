@@ -206,7 +206,7 @@ test("a rare plural joins its rare singular, summing uses, and a lone plural sta
 });
 
 const lessonRows = (rendered: string, label: string, lesson: number) =>
-	[...(rendered.split(`aria-label="${label}"`)[1]?.split("</table>")[0] ?? "").matchAll(new RegExp(`<tr data-lesson="${lesson}" role="row">([\\s\\S]*?)</tr>`, "g"))]
+	[...(rendered.split(`aria-label="${label}"`)[1]?.split("</table>")[0] ?? "").matchAll(new RegExp(`<tr(?: id="[^"]+")? data-lesson="${lesson}" role="row">([\\s\\S]*?)</tr>`, "g"))]
 		.map((row) => [...(row[1] ?? "").matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].map((cell) => (cell[1] ?? "").replace(/<[^>]+>/g, "").trim()))
 		.filter((cells) => cells.length > 1);
 const lantern = parseCourse(readFileSync(new URL("./fixtures/lantern-marsh/inspect.json", import.meta.url), "utf8"));
@@ -508,9 +508,9 @@ test("sentences to review by page count long sentences, possible passives in pro
 	assert.equal(renderSentences(JSON.parse(JSON.stringify(measured))), rendered);
 	assert.match(rendered, /Highest on one page: 1 long sentence on Opening forms, 2 possible passive patterns on Opening forms and 2 rare words without a tooltip on Opening forms\./);
 	assert.match(rendered, /<title>Opening forms: 1 long sentence<\/title>/);
-	assert.match(rendered, /<li data-lesson="1" data-sentence="1\.2\.q1"><q>Which form was signed by the manager\?<\/q> <span class="file"><code>1\.2\.q1<\/code> · possible passive · question · <span data-ref="[^"]+"><span data-page="1\.2" title="[^"]*lesson-1\.prax:\d+"/);
-	assert.match(rendered, /<td class="where" data-sort="3"[^>]*>1\.3<\/td>/);
-	assert.match(rendered, /<td class="where" data-sort="1"[^>]*><span data-ref="[^"]+"><span data-page="1\.1"/);
+	assert.match(rendered, /<li data-lesson="1" data-sentence="1\.2\.q1"><q>Which form was signed by the manager\?<\/q> <span class="file"><code>1\.2\.q1<\/code> · possible passive · question · <span data-ref="[^"]+"><a href="#pages-1\.2" data-page="1\.2" title="[^"]*lesson-1\.prax:\d+"/);
+	assert.match(rendered, /<tr id="page-review-1\.3" [^>]*>[\s\S]*?<td class="where" data-sort="3"[^>]*><a href="#pages-1\.3" data-page="1\.3">1\.3<\/a><\/td>/);
+	assert.match(rendered, /<td class="where" data-sort="1"[^>]*><span data-ref="[^"]+"><a href="#pages-1\.1" data-page="1\.1"/);
 	assert.match(rendered, /<title>Opening forms: 2 possible passive patterns<\/title>/);
 	const french = languageView(build(true, "fr"));
 	assert.equal(french.pages, null);

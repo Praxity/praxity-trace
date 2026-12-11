@@ -4,7 +4,7 @@ import { isKnowledgeCheck } from "./anatomy.ts";
 import { availabilityLabel, type AvailabilityView } from "./availability.ts";
 import type { Course } from "./inspect.ts";
 import { absence, generated, lessonVariants, method, renderFeedback, viewBlock } from "./modes.ts";
-import { buildPlaces, esc, indexCourse, locateBlocks, pageKey, type Places } from "./places.ts";
+import { buildPlaces, esc, indexCourse, locateBlocks, pageKey, pageLink, type Places } from "./places.ts";
 import { feedbackText, type Feedback } from "./text.ts";
 import { CHANNEL_LABEL } from "./language.ts";
 
@@ -191,11 +191,11 @@ export function renderTasks(view: TasksView): string {
 	const rows = annotations.map((item) => {
 		const place = view.places[item.ref]!;
 		const page = pageKey(place.lesson, place.page);
-		return `<tr data-page="${page}" title="${esc(`${place.lessonTitle}, page ${place.page} · ${place.file}:${place.line ?? "?"}`)}"><th scope="row">${page}</th><td>${item.taskTypes.map(label).join(", ")}</td><td>${item.work === "outside" ? "Outside course (requested)" : "Inside course"}</td><td>${item.evidence.map((evidence) => `<blockquote>"${esc(evidence.quote)}" <cite>${esc(source(evidence.ref))} · ${CHANNEL_LABEL[evidence.channel]}</cite></blockquote>`).join("")}</td><td>${esc(item.explanation)}<span class="file">Assessment purpose: ${item.assessmentPurpose}</span>${connections(item)}</td></tr>`;
+		return `<tr data-lesson="${place.lesson}"><th scope="row">${pageLink(page, `${place.lessonTitle}, page ${place.page} · ${place.file}:${place.line ?? "?"}`)}</th><td>${item.taskTypes.map(label).join(", ")}</td><td>${item.work === "outside" ? "Outside course (requested)" : "Inside course"}</td><td>${item.evidence.map((evidence) => `<blockquote>"${esc(evidence.quote)}" <cite>${esc(source(evidence.ref))} · ${CHANNEL_LABEL[evidence.channel]}</cite></blockquote>`).join("")}</td><td>${esc(item.explanation)}<span class="file">Assessment purpose: ${item.assessmentPurpose}</span>${connections(item)}</td></tr>`;
 	}).join("");
 	const statusRows = view.pages.filter((page) => page.unknown || page.unsupported).flatMap((page) => [page.unknown ? "Unclassified" : null, page.unsupported ? "Unsupported input" : null].filter(Boolean).map((status) => {
 		const place = page.ref ? view.places[page.ref] : null;
-		return `<tr data-page="${page.key}"${place ? ` title="${esc(`${place.lessonTitle}, page ${place.page} · ${place.file}:${place.line ?? "?"}`)}"` : ""}><th scope="row">${page.key}</th><td>${status}</td><td>–</td><td>${page.ref ? esc(source(page.ref)) : esc(page.title)}</td><td>${status === "Unsupported input" ? "Studio marks a block on this page as a type Trace cannot read." : absence(view.partial, "No supported task type was assigned to this page.", "A supported task type for this page was")}</td></tr>`;
+		return `<tr data-lesson="${page.lesson}"><th scope="row">${pageLink(page.key, place ? `${place.lessonTitle}, page ${place.page} · ${place.file}:${place.line ?? "?"}` : undefined)}</th><td>${status}</td><td>–</td><td>${page.ref ? esc(source(page.ref)) : esc(page.title)}</td><td>${status === "Unsupported input" ? "Studio marks a block on this page as a type Trace cannot read." : absence(view.partial, "No supported task type was assigned to this page.", "A supported task type for this page was")}</td></tr>`;
 	})).join("");
 	const typed = view.pages.length - view.counts.unclassified;
 	const lead = `<p class="rule">Task types are an ${generated(view.model, "interpretation")} of the work each page asks for. ${typed} ${typed === 1 ? "page has" : "pages have"} at least one task type, ${view.counts.unclassified} ${view.counts.unclassified === 1 ? "is" : "are"} unclassified, and ${view.counts.unsupported} ${view.counts.unsupported === 1 ? "has" : "have"} a block Trace cannot read (unsupported).</p>`;

@@ -22,7 +22,7 @@ import { SCROLL_HINT_SCRIPT, SCROLL_HINT_STYLE } from "./scrollhint.ts";
 import { COMMENTS_MARKUP, COMMENTS_SCRIPT, COMMENTS_STYLE } from "./comments.ts";
 import { THEME_HEAD_SCRIPT, THEME_SCRIPT, THEME_STYLE, THEME_SWITCH, themeable } from "./theme.ts";
 import { type LessonAnatomy, type Rhythm, rhythm } from "./anatomy.ts";
-import { lessonTitle, pageKey } from "./places.ts";
+import { lessonTitle, pageKey, pageLink } from "./places.ts";
 import type { ItemCuesView } from "./item-cues.ts";
 
 export interface Report {
@@ -162,7 +162,10 @@ tbody th{font-weight:500}
 tbody tr:hover>*{background:color-mix(in srgb,var(--plane) 70%,transparent)}
 tbody tr[hidden]{display:none}
 .num{text-align:right}
-td.where{white-space:nowrap;color:var(--ink-2)}.channel{display:block;font-size:.75rem;color:var(--muted)}
+td.where{white-space:nowrap;color:var(--ink-2)}.channel{display:block;font-size:.75rem;color:var(--muted)}.see-also{display:block;font-size:.75rem;white-space:nowrap}
+:is(td,th) a[data-page]{display:inline-block;min-width:24px;min-height:24px;line-height:24px}
+.viz-root a[data-page],.viz-root .see-also a{text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent);text-underline-offset:.2em}
+tr[id]{scroll-margin-top:4.5rem}tbody tr:target>*,tbody tr:target>th[scope=row]{background:var(--grid)}
 .oid{display:inline-block;min-width:2.9rem;font-weight:650;font-variant-numeric:tabular-nums;color:var(--ink)}
 .group-member{display:grid;grid-template-columns:2.9rem minmax(0,1fr);align-items:baseline}.group-member .oid{min-width:0}
 .composition tbody th{min-width:14rem}.composition td.num{white-space:nowrap}.composition .bar{display:inline-block;height:8px;margin-right:.5rem;vertical-align:0;background:var(--bar);border-radius:1px;min-width:1px}
@@ -315,10 +318,16 @@ function show(el: Element, event?: PointerEvent) {
     }
   }
   if (!tip.childNodes.length) return hide(true);
+  tip.style.maxHeight = '';
   tip.hidden = false;
-  el.setAttribute('aria-describedby', tip.id);
   const rect = el.getBoundingClientRect();
   const atPointer = event && rect.height > 48;
+  const room = atPointer ? window.innerHeight - 16 : Math.max(window.innerHeight - rect.bottom, rect.top) - 16;
+  if (tip.offsetHeight > room) {
+    if (room < 48) return hide(true);
+    tip.style.maxHeight = room + 'px';
+  }
+  el.setAttribute('aria-describedby', tip.id);
   const left = atPointer ? event.clientX + 14 : rect.left;
   const top = atPointer ? event.clientY + 14 : rect.bottom + 8;
   tip.style.left = Math.max(8, Math.min(left, window.innerWidth - tip.offsetWidth - 8)) + 'px';
@@ -369,11 +378,27 @@ document.addEventListener('click', event => {
 });
 const links = [...document.querySelectorAll<HTMLAnchorElement>('.views a')];
 const headings = links.map(link => document.getElementById(link.hash.slice(1)));
-links.forEach((link, index) => link.addEventListener('click', () => {
-  const panel = headings[index]?.closest('.mode-table,.mode-chart');
-  const input = panel?.closest('.view')?.querySelector<HTMLInputElement>(':scope > .view-head .seg-mode input[value="' + (panel?.classList.contains('mode-table') ? 'table' : 'chart') + '"]');
-  if (input) { input.checked = true; requestAnimationFrame(() => { sizeTables(); headings[index]?.scrollIntoView(); }); }
-}));
+function reveal(target: HTMLElement) {
+  const panel = target.closest('.mode-table,.mode-chart');
+  const view = panel?.closest('.view');
+  const input = view?.querySelector<HTMLInputElement>(':scope > .view-head .seg-mode input[value="' + (panel?.classList.contains('mode-table') ? 'table' : 'chart') + '"]');
+  const row = target.closest('tr');
+  const lesson = row?.hidden ? view?.querySelector<HTMLInputElement>(':scope > .view-head .lesson-filter input[value="' + row.dataset.lesson + '"]') : null;
+  if (lesson) { lesson.checked = true; lesson.dispatchEvent(new Event('change')); (document.activeElement as HTMLElement | null)?.blur(); }
+  if (input) { input.checked = true; requestAnimationFrame(() => { sizeTables(); target.scrollIntoView(target.matches('tr') && target.getBoundingClientRect().height < window.innerHeight / 3 ? { block: 'center' } : undefined); }); }
+}
+links.forEach((link, index) => link.addEventListener('click', () => { const heading = headings[index]; if (heading) reveal(heading); }));
+document.addEventListener('click', event => {
+  const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href^="#"]') : null;
+  const target = link && !link.closest('.views') ? document.getElementById(link.hash.slice(1)) : null;
+  if (target?.matches('tr')) reveal(target);
+});
+const fromHash = () => {
+  const target = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+  if (target?.matches('tr')) reveal(target);
+};
+window.addEventListener('hashchange', fromHash);
+fromHash();
 function currentSection() {
   let current = 0;
 	const narrow = matchMedia('(max-width:50rem)').matches;
@@ -485,9 +510,9 @@ function expandedEvidence(report: Report): string {
 	const status = (source: TypedMedia["source"]) => source ? `${source.uri} (${MEDIA_STATUS[source.availability]})` : "no file given";
 	const anchor = (saved: TypedNarration["unresolvedAnchor"]) => [saved?.type ?? saved?.kind, saved?.label ? `"${saved.label}"` : null, saved?.page != null ? `page ${saved.page}` : null].filter(Boolean).join(", ");
 	return `<details class="source-evidence"><summary>Media files, assessment groups and narration recordings</summary>
-<h3>Media files</h3>${media.length ? `<ul>${media.map(item => `<li><span data-page="${pageKey(item.lesson, item.page)}">${pageKey(item.lesson, item.page)}</span> ${esc(item.kind)}: ${esc(status(item.source))}, <code>${esc(sourceLabel(item.location))}</code>${item.alt !== null ? `<br>Alt text: ${esc(item.alt)}` : ""}${item.description ? `<br>Description: ${esc(formattedText(item.description))}` : ""}${item.caption ? `<br>Caption: ${esc(formattedText(item.caption))}` : ""}${item.transcript ? `<br>Transcript: ${esc(formattedText(item.transcript))}` : ""}${item.captionTracks.length ? `<br>Caption tracks, not read: ${item.captionTracks.map(track => esc(status(track.source))).join("; ")}` : ""}</li>`).join("")}</ul>` : `<p>The course has no media files.</p>`}
+<h3>Media files</h3>${media.length ? `<ul>${media.map(item => `<li>${pageLink(pageKey(item.lesson, item.page))} ${esc(item.kind)}: ${esc(status(item.source))}, <code>${esc(sourceLabel(item.location))}</code>${item.alt !== null ? `<br>Alt text: ${esc(item.alt)}` : ""}${item.description ? `<br>Description: ${esc(formattedText(item.description))}` : ""}${item.caption ? `<br>Caption: ${esc(formattedText(item.caption))}` : ""}${item.transcript ? `<br>Transcript: ${esc(formattedText(item.transcript))}` : ""}${item.captionTracks.length ? `<br>Caption tracks, not read: ${item.captionTracks.map(track => esc(status(track.source))).join("; ")}` : ""}</li>`).join("")}</ul>` : `<p>The course has no media files.</p>`}
 <h3 id="assessment-groups">Assessment groups</h3>${groups.length ? `<p>A group sets how its questions are scored together. It is not a question itself.</p><ul>${groups.map(group => `<li><code>${esc(sourceLabel(group.location))}</code>, ${group.mode === "all" ? "learners answer every question" : group.mode === "oneOf" ? "learners choose one question, and only that one is scored" : `mode: ${esc(group.mode)}`}, ${group.aggregation === "mean-of-scored-member-percentages" ? "scored as the mean percentage of its scored questions" : esc(group.aggregation)}. Questions: ${group.memberRefs.map(ref => esc(ref)).join(", ") || "none"}${group.unresolvedMemberCount ? `, plus ${group.unresolvedMemberCount} not found` : ""}.</li>`).join("")}</ul>` : `<p>The course has no assessment groups.</p>`}
-<h3>Recorded narration times</h3>${recorded.length ? `<p>Studio stored these times when it matched narration audio to its script. Each marks where that match ended, not the length of the audio file, so Trace uses it neither for narration time nor to measure speaking rate.</p><ul>${recorded.map(item => `<li><span data-page="${pageKey(item.lesson, item.page)}">${pageKey(item.lesson, item.page)}</span> <code>${esc(sourceLabel(item.location))}</code>: ${item.seconds} s recorded.</li>`).join("")}</ul>` : `<p>No narration linked to a page has a recorded time.</p>`}
+<h3>Recorded narration times</h3>${recorded.length ? `<p>Studio stored these times when it matched narration audio to its script. Each marks where that match ended, not the length of the audio file, so Trace uses it neither for narration time nor to measure speaking rate.</p><ul>${recorded.map(item => `<li>${pageLink(pageKey(item.lesson, item.page))} <code>${esc(sourceLabel(item.location))}</code>: ${item.seconds} s recorded.</li>`).join("")}</ul>` : `<p>No narration linked to a page has a recorded time.</p>`}
 <h3>Narration not linked to a page</h3>${unlinked.length ? `<p>These scripts were attached to a block or page that is no longer in the course, so Trace cannot tell whether learners hear them. They are not counted as narration.</p><ul>${unlinked.map(item => `<li>L${item.lesson} <code data-source-file="${esc(item.location?.file ?? "")}" data-source-line="${item.location?.startLine ?? ""}">${esc(sourceLabel(item.location))}</code>, last attached to ${esc(anchor(item.unresolvedAnchor) || "an unknown block")}. ${item.value ? `Script: ${esc(item.value)}` : "No script."} Audio: ${esc(status(item.audio ?? null))}${item.duration ? `, matched to its script up to ${item.duration.seconds} s, not the file length` : ""}.</li>`).join("")}</ul>` : `<p>Every narration script is linked to a block or page.</p>`}</details>`;
 }
 

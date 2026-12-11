@@ -107,12 +107,12 @@ test("page previews use lesson.page keys and include the page's text and activit
 	assert.equal(previewText("verylongword", 6), "…");
 });
 
-test("where labels are plain text with a pointer preview and source", () => {
+test("where labels link to the page's row in Pages, with a pointer preview and source", () => {
 	const label = where({ ref: { lesson: 3, lessonTitle: "Lesson", page: 9, file: "lesson.prax", line: 14, position: 0 } }, "ref");
 	assert.match(label, /data-page="3\.9"/);
 	assert.doesNotMatch(label, /tabindex/);
 	assert.match(label, /title="Lesson, page 9 · lesson\.prax:14"/);
-	assert.match(label, />3.9<\/span>/);
+	assert.match(label, /^<a href="#pages-3\.9" [^>]*>3\.9<\/a>$/);
 });
 
 test("contents rail lists every section and view drawn, each linking to one element in page order", async () => {

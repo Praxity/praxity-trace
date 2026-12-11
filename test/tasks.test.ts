@@ -72,7 +72,7 @@ test("tasks bundle and table expose the coding rule, every quote and page status
 	assert.match(html, /data-page="1\.5"[\s\S]*?task-unsupported/);
 	assert.match(table, /<caption class="sr">Learner task annotations and evidence<\/caption>/);
 	assert.match(table, /<th scope="col" role="columnheader">Quoted evidence and source<\/th>/);
-	assert.match(table, /<th scope="row" role="rowheader" data-label="Page">1\.1<\/th>/);
+	assert.match(table, /<tr data-lesson="1" role="row"><th scope="row" role="rowheader" data-label="Page"><a href="#pages-1\.1" data-page="1\.1" title="[^"]+">1\.1<\/a><\/th>/);
 	assert.equal((table.match(/<blockquote>/g) ?? []).length, answer.annotations.reduce((sum, item) => sum + item.evidence.length, 0));
 	assert.match(table, /Unsupported input/);
 	assert.match(table, /Unclassified/);

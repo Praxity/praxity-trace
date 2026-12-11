@@ -76,11 +76,12 @@ test("checks on one page share a column while table mode lists every item", () =
 	assert.equal((matrixHead.match(/3.9/g) ?? []).length, 1);
 	assert.deepEqual(view.activities.map((activity) => activity.purpose), ["knowledge", "knowledge", "reflection"]);
 	assert.deepEqual(view.activities.map((activity) => view.places[activity.ref]?.page), [9, 9, 9]);
-	assert.equal((html.match(/Knowledge check: <span>3.9<\/span>/g) ?? []).length, 2);
-	assert.equal((html.match(/Online activity: <span>3.9<\/span>/g) ?? []).length, 1);
+	assert.equal((html.match(/Knowledge check: <a href="#pages-3\.9" data-page="3\.9">3\.9<\/a>/g) ?? []).length, 2);
+	assert.equal((html.match(/Online activity: <a href="#pages-3\.9" data-page="3\.9">3\.9<\/a>/g) ?? []).length, 1);
 	assert.match(html, /1 activity \(1 online, 0 worksheet\)/);
 	const evidenceTable = html.match(/<table class="blocks evidence-table" role="table">[\s\S]*?<\/table>/)?.[0] ?? "";
-	assert.doesNotMatch(evidenceTable, /data-page|tabindex|title=/);
+	assert.doesNotMatch(evidenceTable, /tabindex|title=/);
+	assert.match(evidenceTable, /<td class="where"[^>]*><span class="group-member"><span class="oid">[^<]+<\/span><a href="#pages-\d+\.\d+" data-page="\d+\.\d+">/);
 });
 
 test("Pages has one row per page and separates response blocks from explore blocks", () => {
@@ -115,7 +116,7 @@ test("Pages has one row per page and separates response blocks from explore bloc
 		{ stated: [], instructed: ["O1"], activities: ["O1"], checks: ["O1"] },
 	]);
 	const table = renderTrace(trace, pagesOf(course, trace)).match(/<table class="blocks trace-table pages-table" role="table">[\s\S]*?<\/table>/)?.[0] ?? "";
-	assert.match(table, /<th scope="row" data-sort="1" role="rowheader" data-label="Page"><span data-page="1\.1">1\.1<\/span> [^<]*<span class="channel">[^<]*\.prax:1<\/span><\/th>[\s\S]*data-label="Objectives stated">O1<\/td>/);
+	assert.match(table, /<th scope="row" data-sort="1" role="rowheader" data-label="Page"><span data-page="1\.1">1\.1<\/span> [^<]*<span class="channel">[^<]*\.prax:1<\/span><span class="see-also">[\s\S]*?<\/span><\/th>[\s\S]*data-label="Objectives stated">O1<\/td>/);
 	assert.doesNotMatch(table, /tabindex|title=/);
 });
 
@@ -132,7 +133,7 @@ test("Pages keeps the last page inside a 1000 px plot", () => {
 	assert.ok(width <= 312 + 1000);
 	assert.match(html, /data-page="1\.300"/);
 	assert.match(html, /width="5" height="5"/);
-	assert.equal((html.match(/<tr data-lesson="1" role="row"><th scope="row" data-sort="\d+" role="rowheader" data-label="Page"><span data-page="1\./g) ?? []).length, 300);
+	assert.equal((html.match(/<tr id="pages-1\.\d+" data-lesson="1" role="row"><th scope="row" data-sort="\d+" role="rowheader" data-label="Page"><span data-page="1\./g) ?? []).length, 300);
 });
 
 test("activities end in the flow evidence column", () => {

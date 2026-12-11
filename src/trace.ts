@@ -383,7 +383,15 @@ function pagesTable(view: TraceView, pages: PageRecord[], partial: boolean): str
 			{ head: "Objectives checked", cell: (_: PageRecord, index: number) => ids(view.pageObjectives?.[index]?.checks) },
 		] : []),
 	];
-	const rows = pages.map((page, index) => `<tr data-lesson="${page.lesson}"><th scope="row" data-sort="${index + 1}"><span data-page="${pageKey(page.lesson, page.page)}">${pageKey(page.lesson, page.page)}</span> ${esc(page.title)}<span class="channel">${esc(page.line === null ? page.file : `${page.file}:${page.line}`)}</span></th>${columns.map((column) => `<td${column.num ? ` class="num"` : ""}>${column.cell(page, index)}</td>`).join("")}</tr>`).join("");
+	const seeAlso = (page: PageRecord, key: string) => [
+		...(Object.values(page.blocks).some((count) => count > 0) ? [`<a href="#anatomy-${key}">Anatomy</a>`] : []),
+		`<a href="#pace-${key}">Pace</a>`,
+		...(page.passive !== null ? [`<a href="#page-review-${key}">Sentences</a>`] : []),
+	].join(" · ");
+	const rows = pages.map((page, index) => {
+		const key = pageKey(page.lesson, page.page);
+		return `<tr id="pages-${key}" data-lesson="${page.lesson}"><th scope="row" data-sort="${index + 1}"><span data-page="${key}">${key}</span> ${esc(page.title)}<span class="channel">${esc(page.line === null ? page.file : `${page.file}:${page.line}`)}</span><span class="see-also">${seeAlso(page, key)}</span></th>${columns.map((column) => `<td${column.num ? ` class="num"` : ""}>${column.cell(page, index)}</td>`).join("")}</tr>`;
+	}).join("");
 	return `<div class="table-wrap" tabindex="0" role="region" aria-label="Every page"><table class="blocks trace-table pages-table"><caption class="sr">Every page</caption><thead><tr><th scope="col">Page</th>${columns.map((column) => `<th scope="col"${column.num ? ` class="num"` : ""}>${column.head}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
