@@ -11,8 +11,10 @@ Current work is tracked outside this repository.
 
 ## Design rules
 
-- Input is the JSON from Studio's `praxity inspect <course-dir> --schema 1`.
-  Build the course model from that contract. Keep `@praxity/grammar` and
+- Input is the JSON from Studio's `praxity inspect <course-dir> --schema 1`,
+  or a folder of static HTML pages (ADR 0005). Build the course model from
+  those inputs. Item-cue probes need inspect JSON with answer keys; an HTML
+  export gets only the scripted item-cue checks. Keep `@praxity/grammar` and
   other Studio source out of this repository (ADR 0001).
 - Keep measurements, interpretations and learner observations separate in data
   and on screen, so a reader can always tell which kind a mark is.

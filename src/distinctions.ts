@@ -64,6 +64,7 @@ export async function prepareDistinctions(course: Course, directory: string): Pr
 export function parseDistinctions(json: string, course: Course, source = "answer.json"): DistinctionsAnswer {
 	const answer = readAnswer(json, course, "distinctions", PROMPT_VERSION, source);
 	const { raw, problem, types, ref, text, list, record } = answer;
+	const model = answer.model(raw.model);
 	const pairs = list(raw.pairs, "pairs").map((value, i) => {
 		const at = `pairs[${i}]`;
 		const item = record(value, at);
@@ -79,7 +80,7 @@ export function parseDistinctions(json: string, course: Course, source = "answer
 			checked,
 		};
 	});
-	return { model: text(raw.model, "model"), pairs, interpretation: readInterpretation(answer) };
+	return { model, pairs, interpretation: readInterpretation(answer) };
 }
 
 export interface DistinctionsView {

@@ -71,6 +71,7 @@ export async function prepareVisuals(course: Course, directory: string): Promise
 export function parseVisuals(json: string, course: Course, source = "answer.json"): VisualsAnswer {
 	const answer = readAnswer(json, course, "visuals", PROMPT_VERSION, source);
 	const { raw, problem, ref, text, list, record } = answer;
+	const model = answer.model(raw.model);
 	const blocks = new Map(locateBlocks(course).map((item) => [item.ref, item.block]));
 	const values = list(raw.opportunities, "opportunities");
 	if (values.length > 20) problem("opportunities must contain at most 20 items");
@@ -102,7 +103,7 @@ export function parseVisuals(json: string, course: Course, source = "answer.json
 			note: text(item.note, `${at}.note`),
 		};
 	});
-	return { model: text(raw.model, "model"), opportunities, interpretation: readInterpretation(answer) };
+	return { model, opportunities, interpretation: readInterpretation(answer) };
 }
 
 export interface VisualOpportunity extends Opportunity {

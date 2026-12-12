@@ -258,7 +258,7 @@ test("dark styles apply for the Dark choice, or System on a dark system, never f
 
 test("recommendations are tied to the report they were written from and link to its views", async () => {
 	const { parseRecommendations, reportHash, PROMPT_VERSION } = await import("../src/recommendations.ts");
-	assert.equal(PROMPT_VERSION, "recommendations/4");
+	assert.equal(PROMPT_VERSION, "recommendations/5");
 	assert.equal(reportHash(JSON.parse(JSON.stringify(report))), reportHash(report));
 	assert.equal(reportHash({ ...report, guides: { ...report.guides, pace: [] } }), reportHash(report), "editing a guide keeps answers valid");
 	assert.notEqual(reportHash({ ...report, speakingWpm: report.speakingWpm + 1 }), reportHash(report));
@@ -271,6 +271,12 @@ test("recommendations are tied to the report they were written from and link to 
 	assert.throws(() => parseRecommendations(answer(reportHash(report), ["evidence"]), course, report), /not a view in this report/);
 	assert.throws(() => parseRecommendations(answer(reportHash(report), ["objectives"]), course, report), /not a view in this report/);
 	for (const id of ["review", "longest"]) assert.throws(() => parseRecommendations(answer(reportHash(report), [id]), course, report), /not a view in this report/);
+	const without = (change: (item: Record<string, unknown>) => void) => { const raw = JSON.parse(answer(reportHash(report))); change(raw.recommendations[1]); return JSON.stringify(raw); };
+	assert.throws(() => parseRecommendations(without(item => { item.refs = []; }), course, report), /recommendations\[1\]\.refs must contain 1 to 6 refs/);
+	assert.throws(() => parseRecommendations(without(item => { delete item.refs; }), course, report), /recommendations\[1\]\.refs must be an array/);
+	assert.throws(() => parseRecommendations(without(item => { item.refs = ["9.9.9"]; }), course, report), /not a ref in this course/);
+	assert.equal(parseRecommendations(without(item => { item.refs = ["1.1.1", "1.1.1", "1.1.1", "1.1.1", "1.1.1", "1.1.1"]; }), course, report).items[1]!.refs.length, 6);
+	assert.throws(() => parseRecommendations(without(item => { item.refs = Array(7).fill("1.1.1"); }), course, report), /1 to 6 refs/);
 	const recommendations = parseRecommendations(answer(reportHash(report)), course, report);
 	const page = renderHtml({ ...report, recommendations });
 	assert.match(page, /<h2 id="recommendations">Recommendations<\/h2>/);

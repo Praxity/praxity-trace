@@ -59,9 +59,14 @@ test("tasks bundle and table expose the coding rule, every quote and page status
 	const manifest = JSON.parse(await readFile(join(directory, "manifest.json"), "utf8"));
 	const prompt = await readFile(join(directory, "prompt.md"), "utf8");
 	assert.equal(manifest.taxonomyVersion, "conole-task-families/1");
-	assert.equal(manifest.promptVersion, "tasks/4-projection-2");
-	assert.match(prompt, /"promptVersion": "tasks\/4-projection-2"/);
+	assert.equal(manifest.promptVersion, "tasks/5-projection-2");
+	assert.match(prompt, /"promptVersion": "tasks\/5-projection-2"/);
 	assert.match(prompt, /adaptive = change a model or simulation/);
+	assert.doesNotMatch(prompt, /task-coding-guide/);
+	assert.match(prompt, /A choice control is not information handling, and a response control is not productive\./);
+	assert.match(prompt, /none when the request is not a check/);
+	assert.match(prompt, /unknown for a check whose purpose the supplied evidence does not establish/);
+	assert.match(prompt, /A keyed choice, or a check left unscored by default, does not establish practice\./);
 	const view = tasksView(course, answer);
 	const html = renderTasks(view);
 	const table = html.match(/<table class="blocks tasks-table" role="table">[\s\S]*?<\/table>/)?.[0] ?? "";

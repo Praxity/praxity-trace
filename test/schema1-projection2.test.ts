@@ -94,8 +94,8 @@ test("media status, recorded endpoints and unresolved sidecar source reach the r
 	const bundle = join(dir, "alignment");
 	const prepared = spawnSync(process.execPath, [resolve("src/cli.ts"), "prepare", "alignment", resolve("test/fixtures/smoke.projection2.inspect.json"), "--out", bundle], { encoding: "utf8" });
 	assert.equal(prepared.status, 0, prepared.stderr);
-	assert.equal(JSON.parse(readFileSync(join(bundle, "manifest.json"), "utf8")).promptVersion, "alignment/15-projection-2");
-	assert.match(readFileSync(join(bundle, "prompt.md"), "utf8"), /"promptVersion": "alignment\/15-projection-2"/);
+	assert.equal(JSON.parse(readFileSync(join(bundle, "manifest.json"), "utf8")).promptVersion, "alignment/16-projection-2");
+	assert.match(readFileSync(join(bundle, "prompt.md"), "utf8"), /"promptVersion": "alignment\/16-projection-2"/);
 });
 
 test("producer revisions reject answers after media, lesson and sidecar changes", () => {
