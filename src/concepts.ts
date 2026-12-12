@@ -61,6 +61,7 @@ const ROLE_SET = new Set<string>(ROLES);
 export function parseConcepts(json: string, course: Course, source = "answer.json"): ConceptsAnswer {
 	const answer = readAnswer(json, course, "concepts", PROMPT_VERSION, source);
 	const { raw, problem, ref, text, list, record } = answer;
+	const model = answer.model(raw.model);
 	const concepts = list(raw.concepts, "concepts").map((value, i) => {
 		const item = record(value, `concepts[${i}]`);
 		const seen = new Set<string>();
@@ -92,5 +93,5 @@ export function parseConcepts(json: string, course: Course, source = "answer.jso
 			if (prerequisite === concept.id) problem(`${at} cannot refer to its own concept`);
 		}
 	}
-	return { model: text(raw.model, "model"), concepts, interpretation: readInterpretation(answer) };
+	return { model, concepts, interpretation: readInterpretation(answer) };
 }

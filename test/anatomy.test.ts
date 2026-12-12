@@ -145,6 +145,7 @@ test("alignment answers must match the course revision and cite real refs", asyn
 	const course = parseCourse(fixture);
 	const check = locateBlocks(course).find((item) => item.block.type === "assessment");
 	assert.ok(check);
+	const surveys = locateBlocks(course).filter((item) => item.block.type === "assessment" && item.ref !== check.ref).map((item) => ({ ref: item.ref, purpose: "survey", objectives: [], support: [] }));
 	const answer = (overrides: object) =>
 		JSON.stringify({
 			view: "alignment",
@@ -152,7 +153,7 @@ test("alignment answers must match the course revision and cite real refs", asyn
 			courseHash: courseHash(course),
 			model: "test",
 			objectives: [{ id: "O1", text: "Stop work safely", ref: check.ref }],
-			checks: [{ ref: check.ref, purpose: "knowledge", objectives: ["O1"], support: [] }],
+			checks: [{ ref: check.ref, purpose: "knowledge", objectives: ["O1"], support: [] }, ...surveys],
 			...overrides,
 		});
 	assert.equal(parseAlignment(answer({}), course).checks[0]?.ref, check.ref);

@@ -91,6 +91,10 @@ export function readAnswer(json: string, course: Course, view: string, promptVer
 		ref: (value: unknown, at: string): string =>
 			typeof value === "string" && types.has(value) ? value : problem(`${at} is not a ref in this course`),
 		text: (value: unknown, at: string): string => (typeof value === "string" ? value : problem(`${at} must be a string`)),
+		model: (value: unknown, at = "model"): string => {
+			const name = typeof value === "string" ? value.trim() : "";
+			return name && !/^<.*>$/.test(name) ? name : problem(`${at} must name the actual model`);
+		},
 		list: (value: unknown, at: string): unknown[] => (Array.isArray(value) ? value : problem(`${at} must be an array`)),
 		record: (value: unknown, at: string): Record<string, unknown> =>
 			typeof value === "object" && value !== null ? (value as Record<string, unknown>) : problem(`${at} must be an object`),

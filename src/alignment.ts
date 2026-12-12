@@ -4,7 +4,7 @@ import type { Course } from "./inspect.ts";
 import { BLOOM, type Bloom, FINK, type Fink, GAGNE, GAGNE_HELP, type Gagne, KNOWLEDGE, KNOWLEDGE_HELP, type Knowledge } from "./outcomes.ts";
 
 
-export const PROMPT_VERSION = "alignment/15";
+export const PROMPT_VERSION = "alignment/16";
 
 const PROMPT = `# Alignment review
 
@@ -36,7 +36,7 @@ Write \`answer.json\` in this folder, matching this shape exactly:
 Rules:
 
 1. \`objectives\`: every learning objective or outcome the course states, verbatim, with the ref of the block that states it: what learners will know or be able to do. Leave out course tasks such as completing a survey, and include none you infer. \`fink\` names the one or two dimensions of Fink's significant learning the objective most targets: ${FINK.map((d) => `"${d}"`).join(", ")}. \`parent\` is the broader stated objective, usually a course-level one, that this objective is a step towards; null for top-level objectives. \`bloom\` (one of ${BLOOM.map((d) => `"${d}"`).join(", ")}) is the cognitive process the objective asks of learners, judged from its verb together with its object: "explain the steps" asks less than "explain why". Use the closest level for verbs no taxonomy list names, such as build, add or test. \`knowledge\` is Bloom's knowledge dimension, the kind of knowledge it works with: ${KNOWLEDGE.map((d) => `"${d}" (${KNOWLEDGE_HELP[d].toLowerCase().replace(/\.$/, "")})`).join("; ")}. \`gagne\` is the kind of capability it intends, after Gagné: ${GAGNE.map((d) => `"${d}" (${GAGNE_HELP[d].toLowerCase().replace(/\.$/, "")})`).join("; ")}. Using a keyboard does not make a skill a motor skill. When the objective names a product rather than an action ("a working prototype"), give the levels of the work it implies, or null when none is clear. \`levelReason\` says in one short clause what decided them. \`performance\` checks whether the objective states a performance a trainer could observe: copy from the objective's own text the words naming the observable action, the conditions, and the standard (how well, how many, to what criterion); use null for each part it does not state. Most objectives state an action and neither of the others.
-2. \`checks\`: one entry for every assessment block in \`manifest.json\`'s \`checks\` list, with \`purpose\` \`knowledge\` when an answer can be right or wrong, \`survey\` when it asks for feedback on the course or training, and \`reflection\` when it is an open prompt asking learners to predict, explain, discuss, plan or reflect. Add one entry for every reflection prompt (\`purpose: "reflection"\`) and every activity that asks learners to use a worksheet (\`purpose: "worksheet"\`); these can be any block.
+2. \`checks\`: exactly one entry for each assessment block in \`manifest.json\`'s \`checks\` list, with \`purpose\` \`knowledge\` when an answer can be right or wrong, \`survey\` when it asks for feedback on the course or training, and \`reflection\` when it is an open prompt asking learners to predict, explain, discuss, plan or reflect. Then add one entry for every other block that holds a reflection prompt (\`purpose: "reflection"\`) or an activity that asks learners to use a worksheet (\`purpose: "worksheet"\`).
 3. \`pre\`: true only for a knowledge check the course places before its teaching on purpose, to find out what learners already know or to prime them: a pre-test, a "what do you already know?" question, a warm-up the course says is not graded. Otherwise false, including for a check that comes before its teaching without saying why.
 4. \`objectives\` on a check: the stated objectives this check gives evidence for. Use an empty list when none fits.
 5. \`support\`: the fewest blocks, anywhere in the course, that teach what a learner needs to answer correctly. Use \`channel: "screen"\` when the needed information is visible, \`"tooltip"\` when it is only in a tooltip, and \`"narration"\` when it is only in narration, and \`"transcript"\` when supplied media prose teaches it. Use an empty list when the course never teaches it. Give support for knowledge checks only. Glossary tooltips are an intended way to teach definitions; tooltip-only support is not a gap.
@@ -45,12 +45,10 @@ Rules:
 8. Output valid JSON only. Every ref must appear in \`course.md\`.
 `;
 
+const assessmentRefs = (course: Course) => locateBlocks(course).filter((item) => item.block.type === "assessment").map((item) => item.ref);
+
 export async function prepareAlignment(course: Course, directory: string): Promise<void> {
-	await writeBundle(course, directory, "alignment", PROMPT_VERSION, PROMPT, {
-		checks: locateBlocks(course)
-			.filter((item) => item.block.type === "assessment")
-			.map((item) => item.ref),
-	});
+	await writeBundle(course, directory, "alignment", PROMPT_VERSION, PROMPT, { checks: assessmentRefs(course) });
 }
 
 export type Channel = "screen" | "tooltip" | "narration" | "transcript";
@@ -108,6 +106,7 @@ function performanceOf(value: unknown, objective: string, at: string, problem: (
 export function parseAlignment(json: string, course: Course, source = "answer.json"): AlignmentAnswer {
 	const answer = readAnswer(json, course, "alignment", PROMPT_VERSION, source);
 	const { raw, problem, types: refs, ref, text, list, record } = answer;
+	const model = answer.model(raw.model);
 
 	const objectives = list(raw.objectives, "objectives").map((value, i) => {
 		const item = record(value, `objectives[${i}]`);
@@ -162,6 +161,9 @@ export function parseAlignment(json: string, course: Course, source = "answer.js
 			}),
 		};
 	});
+	for (const assessment of assessmentRefs(course)) {
+		if (checks.filter((check) => check.ref === assessment).length !== 1) problem(`checks must list assessment ${assessment} exactly once`);
+	}
 	const overlaps = list(raw.overlaps ?? [], "overlaps").map((value, i) => {
 		const item = record(value, `overlaps[${i}]`);
 		const ids = list(item.objectives, `overlaps[${i}].objectives`).map((id, j) =>
@@ -171,5 +173,5 @@ export function parseAlignment(json: string, course: Course, source = "answer.js
 		return { objectives: ids, note: text(item.note, `overlaps[${i}].note`) };
 	});
 	const interpretation = readInterpretation(answer);
-	return { model: text(raw.model, "model"), objectives, checks, overlaps, interpretation };
+	return { model, objectives, checks, overlaps, interpretation };
 }

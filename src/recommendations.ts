@@ -10,7 +10,7 @@ import { generated } from "./modes.ts";
 import { buildPlaces, esc, wheres } from "./places.ts";
 import type { Report } from "./report.ts";
 
-export const PROMPT_VERSION = "recommendations/4";
+export const PROMPT_VERSION = "recommendations/5";
 
 export interface Recommendation {
 	focus: string;
@@ -75,7 +75,7 @@ Rules:
 1. Three to five recommendations, most important first.
 2. Use the report's vocabulary: knowledge check (a question with a right answer), activity (a response without one), explore block, instruction, objective. Write pages as lesson.page, such as 3.9, never as refs.
 3. \`why\` stays under 400 characters and cites numbers as the views give them. Leave out scores, praise and model names.
-4. \`views\`: one or more view ids from \`guides\` whose data you used. \`refs\`: up to six refs from \`course.md\` where the designer should start.
+4. \`views\`: one or more view ids from \`guides\` whose data you used. \`refs\`: one to six refs from \`course.md\` where the designer should start; every recommendation needs at least one.
 5. Output valid JSON only.
 `;
 
@@ -91,6 +91,7 @@ export async function prepareRecommendations(course: Course, reportPath: string,
 export function parseRecommendations(json: string, course: Course, report: Report, source = "answer.json"): RecommendationsView {
 	const answer = readAnswer(json, course, "recommendations", PROMPT_VERSION, source);
 	const { raw, problem, ref, text, list, record } = answer;
+	const model = answer.model(raw.model);
 	if (raw.reportHash !== reportHash(report)) problem("it was written from a different report; prepare a new bundle from this report");
 	const present = new Set(presentViews(report));
 	const values = list(raw.recommendations, "recommendations");
@@ -106,11 +107,11 @@ export function parseRecommendations(json: string, course: Course, report: Repor
 			isViewId(view) && present.has(view) ? view : problem(`${at}.views[${j}] is not a view in this report`),
 		);
 		if (!views.length) problem(`${at}.views must name at least one view`);
-		const refs = list(item.refs ?? [], `${at}.refs`).map((value, j) => ref(value, `${at}.refs[${j}]`));
-		if (refs.length > 6) problem(`${at}.refs must contain at most 6 refs`);
+		const refs = list(item.refs, `${at}.refs`).map((value, j) => ref(value, `${at}.refs[${j}]`));
+		if (refs.length < 1 || refs.length > 6) problem(`${at}.refs must contain 1 to 6 refs`);
 		return { focus, why, views, refs };
 	});
-	return { model: text(raw.model, "model"), items, places: buildPlaces(course, items.flatMap((item) => item.refs)) };
+	return { model, items, places: buildPlaces(course, items.flatMap((item) => item.refs)) };
 }
 
 export function renderRecommendations(view: RecommendationsView, titles: Map<string, string>): string {

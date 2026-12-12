@@ -9,7 +9,7 @@ import { feedbackText, type Feedback } from "./text.ts";
 import { CHANNEL_LABEL } from "./language.ts";
 
 export const TAXONOMY_VERSION = "conole-task-families/1";
-export const PROMPT_VERSION = "tasks/4";
+export const PROMPT_VERSION = "tasks/5";
 export const TASK_TYPES = ["assimilative", "information handling", "communicative", "productive", "experiential", "adaptive"] as const;
 export type TaskType = (typeof TASK_TYPES)[number];
 export type AssessmentPurpose = "none" | "diagnostic" | "practice" | "summative" | "unknown";
@@ -32,7 +32,7 @@ const PROMPT = `# Learner task review
 
 Classify what each page asks learners to do. ${COURSE_TEXT_GUIDE}
 
-Task types: assimilative = read, watch or listen; information handling = find, compare, organise or interpret information; communicative = exchange ideas with a person; productive = make an artifact; experiential = practise a decision or action in a case; adaptive = change a model or simulation and inspect its response. A reveal click is not adaptive. A choice control alone does not establish information handling. See docs/task-coding-guide.md for matched examples if available.
+Task types: assimilative = read, watch or listen; information handling = find, compare, organise or interpret information; communicative = exchange ideas with a person; productive = make an artifact; experiential = practise a decision or action in a case; adaptive = change a model or simulation and inspect its response. A control alone never sets a task type. Opening, revealing or stepping through content is not adaptive. A choice control is not information handling, and a response control is not productive. A share button or discussion space is not communicative unless the course asks learners to communicate. A scenario is not experiential unless it asks for a decision or action. Give one annotation several types when the same requested work combines them, and split a request into separate annotations when its parts happen in different places.
 
 Write answer.json in this folder:
 
@@ -54,7 +54,7 @@ Write answer.json in this folder:
 }
 \`\`\`
 
-Use one annotation per distinct task request. Every annotation needs a quote from its primary ref; extra evidence may cite other blocks. Use one or more of the six types. For a visible request that cannot be classified, use ["unknown"] alone. A page may have several annotations. Work is inside or outside the course as instructed, never a claim that the learner completed it. Assessment purpose is separate: none, diagnostic (prior knowledge), practice (rehearsal), summative (establishing success), or unknown. Cite the page where the learner meets the request; do not infer tasks from a button, block type, answer key, or unsupported text. Output valid JSON only. Do not set preferred proportions or grade the course.
+Use one annotation per distinct task request. Every annotation needs a quote from its primary ref; extra evidence may cite other blocks. Use one or more of the six types. For a visible request that cannot be classified, use ["unknown"] alone. A page may have several annotations. Work is inside or outside the course as instructed, never a claim that the learner completed it. Assessment purpose is separate: none when the request is not a check; diagnostic (prior knowledge), practice (rehearsal) or summative (establishing success) when the course text establishes that purpose; unknown for a check whose purpose the supplied evidence does not establish. A keyed choice, or a check left unscored by default, does not establish practice. Cite the page where the learner meets the request; do not infer tasks from a button, block type, answer key, or unsupported text. Output valid JSON only. Do not set preferred proportions or grade the course.
 `;
 
 export async function prepareTasks(course: Course, directory: string): Promise<void> {
@@ -64,6 +64,7 @@ export async function prepareTasks(course: Course, directory: string): Promise<v
 export function parseTasks(json: string, course: Course, source = "answer.json"): TasksAnswer {
 	const answer = readAnswer(json, course, "tasks", PROMPT_VERSION, source);
 	const { raw, problem, ref, text, list, record } = answer;
+	const model = answer.model(raw.model);
 	if (raw.taxonomyVersion !== TAXONOMY_VERSION) problem(`taxonomyVersion must be ${TAXONOMY_VERSION}`);
 	const blocks = new Map(locateBlocks(course).map((item) => [item.ref, item.block]));
 	const annotations: TaskAnnotation[] = list(raw.annotations, "annotations").map((value, i): TaskAnnotation => {
@@ -90,8 +91,6 @@ export function parseTasks(json: string, course: Course, source = "answer.json")
 		const assessmentPurpose = typeof item.assessmentPurpose === "string" && purposes.includes(item.assessmentPurpose) ? item.assessmentPurpose as AssessmentPurpose : problem(`${at}.assessmentPurpose is unknown`);
 		return { ref: primary, evidence, taskTypes: taskTypes as TaskAnnotation["taskTypes"], explanation, work, assessmentPurpose };
 	});
-	const model = text(raw.model, "model").trim();
-	if (!model) problem("model must not be empty");
 	return { model, annotations };
 }
 

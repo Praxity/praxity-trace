@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { parseFragment, type DefaultTreeAdapterTypes } from "parse5";
 import { parseCourse, courseHash } from "../src/inspect.ts";
-import { binomialTail, englishEvidence, maskItem, MaskSpaceError, CUES, itemCuesView, keyedChoices, parseItemCues as readItemCues, prepareItemCues, probeOrder, PROMPT_VERSION } from "../src/item-cues.ts";
+import { type SolverCue, SOLVER_CUES, binomialTail, englishEvidence, maskItem, MaskSpaceError, CUES, itemCuesView, keyedChoices, parseItemCues as readItemCues, prepareItemCues, probeOrder, PROMPT_VERSION } from "../src/item-cues.ts";
 import { renderItemCues } from "../src/item-cues-view.ts";
 import { itemCueGuides } from "../src/guides.ts";
 import { readHtmlCourse } from "../src/html.ts";
@@ -473,7 +473,7 @@ test("masked bundle keeps function words, digit counts, punctuation and consiste
 	const course = parseCourse(JSON.stringify(replaceOptions(fixture(), source)));
 	for (const name of ["a", "b"]) await prepareItemCues(course, join(dir, name), 17);
 	const manifest = JSON.parse(await readFile(join(dir, "a-review/operator.json"), "utf8"));
-	assert.equal(manifest.promptVersion, "item-cues/15-projection-2");
+	assert.equal(manifest.promptVersion, "item-cues/16-projection-2");
 	assert.equal(manifest.seed, 17);
 	const a = await readFile(join(dir, "a/masked/items.json"), "utf8");
 	assert.equal(withoutIdentity(a), withoutIdentity(await readFile(join(dir, "b/masked/items.json"), "utf8")));
@@ -925,9 +925,14 @@ test("bundle CLI strips canaries from typed inspect inputs and refuses unsupport
 	}
 	const out = join(dir, "bundle-typed");
 	assert.doesNotMatch(await readFile(join(out, "cover-the-options/prompt.md"), "utf8"), /literal|paraphrases remain/);
-	assert.match(await readFile(join(`${out}-review`, "prompt.md"), "utf8"), /operator records the actual model names/);
+	assert.match(await readFile(join(`${out}-review`, "prompt.md"), "utf8"), /keeping every response as the solver wrote it. Replace each solver.s model placeholder/);
 	assert.match(await readFile(join(`${out}-review`, "prompt.md"), "utf8"), /separate fresh judge agent/);
 	assert.match(await readFile(join(out, "choices-only/prompt.md"), "utf8"), /only-true-on-its-own/);
+	const operatorPrompt = await readFile(join(`${out}-review`, "prompt.md"), "utf8");
+	for (const definition of [/matches when the answer means the same as the key, in any wording/, /alsoCorrect when it gives a different answer that also answers the stem correctly/, /differs when it gives a different answer that does not answer the stem correctly/, /cantTell when the solver said it can't tell/]) assert.match(operatorPrompt, definition);
+	assert.doesNotMatch(operatorPrompt, /Tighten the stem/);
+	assert.match(await readFile(join(out, "choices-only/prompt.md"), "utf8"), /only-true-on-its-own \(Only option true on its own\), textbook-wording \(Textbook wording\)/);
+	assert.doesNotMatch(await readFile(join(out, "cover-the-options/prompt.md"), "utf8"), /cue code/);
 });
 
 test("tiny probabilities below the exponent boundary render as escaped readable text", () => {
@@ -988,6 +993,20 @@ test("alsoCorrect means another valid free answer, separately counted without cl
 	assert.match(html, /Tighten the question so only the key fits, or make the options settle which answer is best/);
 	assert.doesNotMatch(html, /non-unique key|key not unique/);
 	assert.match(html, /1 question answerable: 0 match the key, 1 gives another valid answer/);
+});
+
+test("solver and judge model names must be recorded, while held and skipped probes need none", () => {
+	const course = load(), raw = payload();
+	const judged = (cover: Record<string, unknown>) => JSON.stringify({ ...raw, coverTheOptions: { ...raw.coverTheOptions, ...cover, answers: raw.coverTheOptions.answers.map((row, i) => i === 0 ? { ...row, coverJudgement: "matches" } : row) } });
+	const { coverTheOptions: _, ...withoutCover } = raw;
+	assert.equal(parseItemCues(JSON.stringify({ ...withoutCover, choicesOnly: "not run" }), course).masked.applies, false);
+	for (const model of ["", "  ", "<actual model>"]) {
+		assert.throws(() => parseItemCues(JSON.stringify({ ...raw, choicesOnly: { ...raw.choicesOnly, model } }), course), /choicesOnly\.model must name the actual model/);
+		assert.throws(() => parseItemCues(judged({ judgeModel: model }), course), /coverTheOptions\.judgeModel must name the actual model/);
+	}
+	assert.throws(() => parseItemCues(judged({}), course), /coverTheOptions\.judgeModel must name the actual model/);
+	assert.equal(parseItemCues(JSON.stringify(raw), course).coverTheOptions!.judgeModel, undefined);
+	assert.equal(parseItemCues(judged({ judgeModel: raw.coverTheOptions.model }), course).coverTheOptions!.judgeModel, "synthetic-stem-solver");
 });
 
 test("small-bank limits are evaluated separately for high and low tails", () => {
@@ -1152,7 +1171,7 @@ test("probe preparation requires projection-2 schema-1 inspect JSON, including s
 test("exclusions name curly brackets and singular and plural cover summaries agree", () => {
 	const course = load(), raw = payload();
 	const judgements = ["matches", "alsoCorrect", "differs", "differs", "cantTell", "matches", "matches", "matches", "matches"];
-	const answer = parseItemCues(JSON.stringify({ ...raw, coverTheOptions: { ...raw.coverTheOptions, answers: raw.coverTheOptions.answers.map((row, i) => ({ ...row, coverJudgement: judgements[i] })) } }), course);
+	const answer = parseItemCues(JSON.stringify({ ...raw, coverTheOptions: { ...raw.coverTheOptions, judgeModel: "fresh-judge", answers: raw.coverTheOptions.answers.map((row, i) => ({ ...row, coverJudgement: judgements[i] })) } }), course);
 	const html = renderItemCues(itemCuesView(course, answer));
 	assert.match(html, /1 gives another valid answer; 2 differ/);
 	assert.match(html, /1 matches the key/);
@@ -1649,8 +1668,10 @@ test("activated masked probes omit and reject subject-knowledge cue codes", asyn
 	const result = await activated(context, authored(), 17, true);
 	assert.equal(result.rows.length, 9);
 	const masked = await readFile(join(result.bundle, "masked/prompt.md"), "utf8"), plain = await readFile(join(result.bundle, "choices-only/prompt.md"), "utf8");
+	assert.match(masked, /longest \(Longest option\), most-specific \(Most specific option\)/);
 	for (const cue of ["only-true-on-its-own", "textbook-wording"]) {
 		assert.ok(!masked.includes(cue), cue); assert.ok(plain.includes(cue), cue);
+		assert.ok(!masked.includes(SOLVER_CUES[cue as SolverCue].label), cue);
 		const answer = structuredClone(result.answer); answer.masked.answers[0]!.cue = cue;
 		assert.throws(() => readItemCues(JSON.stringify(answer), result.course, JSON.stringify(result.operator)), /masked.*cue/);
 		const plainAnswer = structuredClone(result.answer); plainAnswer.choicesOnly.answers[0]!.cue = cue;

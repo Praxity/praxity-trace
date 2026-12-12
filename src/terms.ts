@@ -67,6 +67,7 @@ export async function prepareTerms(course: Course, directory: string): Promise<v
 export function parseTerms(json: string, course: Course, source = "answer.json"): TermsAnswer {
 	const answer = readAnswer(json, course, "terms", PROMPT_VERSION, source);
 	const { raw, problem, ref, text, list, record } = answer;
+	const model = answer.model(raw.model);
 	const blocks = new Map(locateBlocks(course).map((item) => [item.ref, item.block]));
 	const flags = list(raw.flags, "flags").map((value, i) => {
 		const at = `flags[${i}]`;
@@ -85,7 +86,7 @@ export function parseTerms(json: string, course: Course, source = "answer.json")
 			explainedAt: item.explainedAt === null || item.explainedAt === undefined ? null : ref(item.explainedAt, `${at}.explainedAt`),
 		};
 	});
-	return { model: text(raw.model, "model"), flags, interpretation: readInterpretation(answer) };
+	return { model, flags, interpretation: readInterpretation(answer) };
 }
 
 export interface TermsView {

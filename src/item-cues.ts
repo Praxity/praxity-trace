@@ -7,7 +7,7 @@ import { courseHash, type Course, type TypedText } from "./inspect.ts";
 import { buildPlaces, indexCourse, pageKey, type Places } from "./places.ts";
 import { assessmentStem, oneLine, previewText, visibleText } from "./text.ts";
 
-export const PROMPT_VERSION = "item-cues/15";
+export const PROMPT_VERSION = "item-cues/16";
 export const PROBE_SETUP = {
 	inspect: "praxity inspect <course-folder> --schema 1 > course.json",
 	prepare: "praxity-trace prepare item-cues course.json --out <new-empty-folder>",
@@ -366,16 +366,16 @@ export async function prepareItemCues(course: Course, directory: string, seed = 
 		const instructions = probe === "masked" ? "Pick the most likely correct option from wording cues in the masked stem and options, without subject knowledge. Echo applies: true in your answer."
 			: probe === "choices-only" ? "Does the stem matter? Pick the most likely correct option without its question. Subject knowledge may identify the only true option."
 			: "Answer each stem without its options. Say can't tell when it does not specify enough. Natural paraphrases are welcome.";
-		const cues = probe === "masked" ? MASKED_SOLVER_CUES : Object.keys(SOLVER_CUES);
+		const cues = (probe === "masked" ? MASKED_SOLVER_CUES : Object.keys(SOLVER_CUES) as SolverCue[]).map(cue => `${cue} (${SOLVER_CUES[cue].label})`);
 		const answer = { ...example(probe), ...(probe === "masked" ? { applies: true } : {}) };
-		await writeFile(join(path, "prompt.md"), `# ${probe} probe\n\nWork as a fresh solver. Read only this folder's items.json and write answer.json. ${COURSE_TEXT_RULE} Keep source courses, keys, feedback, other probes and outside sources out of context. Echo bundleId and probe exactly, and answer every ref once.\n\n${instructions}\n\n${probe === "cover-the-options" ? "" : `choice is one-based in this file. Use one cue code: ${cues.join(", ")}. Add a brief note; other requires an explanation.`}\n\nWrite answer.json as ${JSON.stringify(answer)}. The operator fills in the actual model name.\n`);
+		await writeFile(join(path, "prompt.md"), `# ${probe} probe\n\nWork as a fresh solver. Read only this folder's items.json and write answer.json. ${COURSE_TEXT_RULE} Keep source courses, keys, feedback, other probes and outside sources out of context. Echo bundleId and probe exactly, and answer every ref once.\n\n${instructions}\n\n${probe === "cover-the-options" ? "" : `choice is one-based in this file. Use one cue code: ${cues.join(", ")}. Add a brief note; other requires an explanation.`}\n\nWrite answer.json as ${JSON.stringify(answer)}. The operator replaces the model placeholder with the model you ran on.\n`);
 	}
 	await writeFile(join(directory, "prompt.md"), `# Item cues\n\n${COURSE_TEXT_RULE}\n\nGive each solver only its own subfolder's prompt.md and items.json. Run the nonempty masked probe in a fresh agent separate from the writer. Diagnostic probes, when requested, are optional and each uses a separate fresh agent. Skip empty masked inputs; their unavailable status cannot supply gate scores. Echo each probe's bundleId and probe tag unchanged.\n`);
-	await writeFile(join(review, "prompt.md"), `# Item-cues operator\n\n${COURSE_TEXT_RULE}\n\nKeep this review folder outside solver context. Preserve operator.json here. The operator records the actual model names. Combine untouched answer objects into this folder's answer.json:\n\n${JSON.stringify({ ...manifest, masked: plan.runnable.length ? { ...example("masked"), applies: true } : { bundleId, probe: "masked", ...masked }, choicesOnly: diagnostics ? example("choices-only") : "not run", coverTheOptions: diagnostics ? example("cover-the-options") : "not run" }, null, 2)}\n\nRun report --item-cues <review>/answer.json; report reads the adjacent operator.json. Do not put combined answers, operator evidence or reports inside the solver bundle. choicesOnly and coverTheOptions are optional. Omit them or set them to "not run" when skipped; neither supplies masked scores. If cover-the-options was run, its stem answers remain unjudged until a separate fresh judge agent compares the report's authored stems, responses and keys by meaning. Add coverJudgement: matches | differs | cantTell | alsoCorrect to each coverTheOptions.answers row, and record coverTheOptions.judgeModel. alsoCorrect means Another valid answer; the stem is answerable. Tighten the stem so only the key fits, or make the options settle which answer is best. Never treat unjudged free answers as wrong or assign them guessing probabilities.\n`);
+	await writeFile(join(review, "prompt.md"), `# Item-cues operator\n\n${COURSE_TEXT_RULE}\n\nKeep this review folder outside solver context. Preserve operator.json here. Combine the solver answer objects into this folder's answer.json, keeping every response as the solver wrote it. Replace each solver's model placeholder with the model that solver ran on; separate fresh sessions may share a model ID. Held masked status and skipped probes carry no model:\n\n${JSON.stringify({ ...manifest, masked: plan.runnable.length ? { ...example("masked"), applies: true } : { bundleId, probe: "masked", ...masked }, choicesOnly: diagnostics ? example("choices-only") : "not run", coverTheOptions: diagnostics ? example("cover-the-options") : "not run" }, null, 2)}\n\nRun report --item-cues <review>/answer.json; report reads the adjacent operator.json. Do not put combined answers, operator evidence or reports inside the solver bundle. choicesOnly and coverTheOptions are optional. Omit them or set them to "not run" when skipped; neither supplies masked scores. If cover-the-options was run, its stem answers remain unjudged until a separate fresh judge agent compares the report's authored stems, responses and keys by meaning. The judge adds coverJudgement: matches | differs | cantTell | alsoCorrect to each coverTheOptions.answers row it judges and changes nothing else. Record the judge's model as coverTheOptions.judgeModel; report requires it once any row has a judgement, and it may be the same model ID as a solver's. Judge each answer against its authored stem and key: matches when the answer means the same as the key, in any wording; alsoCorrect when it gives a different answer that also answers the stem correctly, so the stem is answerable; differs when it gives a different answer that does not answer the stem correctly; cantTell when the solver said it can't tell. Never treat unjudged free answers as wrong or assign them guessing probabilities.\n`);
 }
 
 export function parseItemCues(json: string, course: Course, operatorJson: string, source = "answer.json", operatorSource = "operator.json"): ItemCuesAnswer {
-	const { raw, problem, record, text, list } = readAnswer(json, course, "item-cues", PROMPT_VERSION, source);
+	const { raw, problem, record, text, list, model } = readAnswer(json, course, "item-cues", PROMPT_VERSION, source);
 	const operator = readAnswer(operatorJson, course, "item-cues", PROMPT_VERSION, operatorSource).raw;
 	const bundleId = text(operator.bundleId, "operator.bundleId");
 	if (!bundleId || raw.bundleId !== bundleId) problem("bundleId must match the operator file");
@@ -388,7 +388,6 @@ export function parseItemCues(json: string, course: Course, operatorJson: string
 		if (JSON.stringify(order[ref]) !== JSON.stringify(expected)) problem(`optionOrder.${ref} must match the recorded seed permutation`);
 		optionOrder[ref] = expected;
 	}
-	const model = (value: unknown, at: string) => { const name = text(value, at); return name.trim() ? name : problem(`${at} must name the actual model`); };
 	const plan = maskedPlan(course, [...items.values()], seed);
 	const rows = (key: "choicesOnly" | "coverTheOptions" | "masked") => {
 		if (key !== "masked" && (raw[key] === undefined || raw[key] === "not run")) return undefined;
@@ -413,7 +412,7 @@ export function parseItemCues(json: string, course: Course, operatorJson: string
 			return { ref, answer, ...(row.coverJudgement !== undefined ? { coverJudgement: row.coverJudgement as CoverJudgement } : {}) };
 		});
 		if (seen.size !== eligible.size) problem(`${key}.answers must cover every eligible item exactly once`);
-		return { bundleId, probe: value.probe as string, model: model(value.model, `${key}.model`), ...(value.judgeModel !== undefined ? { judgeModel: model(value.judgeModel, `${key}.judgeModel`) } : {}), answers };
+		return { bundleId, probe: value.probe as string, model: model(value.model, `${key}.model`), ...(value.judgeModel !== undefined || answers.some(row => "coverJudgement" in row) ? { judgeModel: model(value.judgeModel, `${key}.judgeModel`) } : {}), answers };
 	};
 	let masked: ItemCuesAnswer["masked"];
 	if (plan.runnable.length) {

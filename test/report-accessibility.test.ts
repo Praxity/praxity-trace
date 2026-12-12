@@ -62,7 +62,7 @@ async function reportFixture(directory: string, name: string, inputPath: string 
 	const payloads: Record<string, Record<string, unknown>> = {
 		alignment: {
 			objectives: [first, second].map((item, i) => ({ id: `O${i + 1}`, text: item.screen, ref: item.ref, parent: null, fink: ["Foundational knowledge"] })),
-			checks: [{ ref: check.ref, purpose: "knowledge", pre: false, objectives: ["O1"], support: [{ ref: first.ref, channel: "screen" }] }],
+			checks: [{ ref: check.ref, purpose: "knowledge", pre: false, objectives: ["O1"], support: [{ ref: first.ref, channel: "screen" }] }, ...blocks.filter(item => item.block.type === "assessment" && item !== check).map(item => ({ ref: item.ref, purpose: "survey", pre: false, objectives: [], support: [] }))],
 			overlaps: [{ objectives: ["O1", "O2"], note: "Synthetic overlapping objectives." }], interpretation,
 		},
 		concepts: {
