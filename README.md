@@ -82,11 +82,13 @@ the same way, with separate solvers that never see the answer keys.
   audio or video playback length.
 - HTML exports other than Studio's are read as far as their markup allows.
   Players that build their pages with JavaScript are not supported.
-- Rare words, sentence-structure patterns, the cohesion measures, most item-cue
-  checks and the masked item-cue probe use English word lists, so they run on
-  English courses only. They use the course locale only (Studio defaults an
-  omitted locale to en), so totals and flags on any non-English lessons or
-  unmarked passages are not reliable. Other views work in any language.
+- Rare words, sentence-structure patterns, cohesion measures and most scripted
+  item-cue checks use English word lists. They switch on the course locale only
+  (Studio defaults an omitted locale to en), so they do not skip non-English
+  lessons inside an English course. Totals and flags on any non-English lessons
+  or unmarked passages are not reliable. The masked item-cue probe is stricter.
+  It checks each lesson's authored language provenance (lesson lang or course
+  locale, never Studio's default) plus a listed-word screen.
 - Trace gives no scores, grades or pass marks.
 
 ## Licence

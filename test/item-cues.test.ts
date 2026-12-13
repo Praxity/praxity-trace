@@ -1021,7 +1021,7 @@ test("small-bank limits are evaluated separately for high and low tails", () => 
 	const html = renderItemCues(view);
 	assert.match(html, /Chance of this few or fewer right by guessing: Too few items to show fewer right than guessing/);
 	assert.match(html, /Chance of this many or more right by guessing: Too few items to show more right than guessing/);
-	assert.match(html, /If any bank can(?:&#39;|')t run, the course row has no combined masked score, though completed banks keep their own scores/);
+	assert.match(html, /Until every bank with included questions can run, the course row has no combined masked score, though eligible banks can still score on their own\./);
 });
 
 test("absent bank patterns do not prescribe changes and spreads use separate tables", async () => {
@@ -1901,6 +1901,8 @@ test("the English remedy never asks to declare English on a non-English lesson",
 	assert.equal(view.banks[0]!.masked.applies ? "" : view.banks[0]!.masked.detail, "The masked probe runs on English lessons only. Confirm English only for lessons that are actually in English: set lang: en on each English lesson (or locale: en in course.yaml only if the whole course is English). Never change a non-English lesson's language to get a score. Then ask your AI assistant to inspect the course again with a Studio build that reports lesson language, and rerun the probe only for eligible English banks.");
 	assert.match(html, /<li>A lesson(?:&#39;|')s language isn(?:&#39;|')t confirmed as English\. Confirm English only for lessons that are actually in English: set lang \(such as en or en-CA\) on each English lesson, or set locale in course\.yaml only if the whole course is English\. Never declare English on a non-English lesson to get a score\./);
 	assert.match(itemCueGuides(view)[0]!.could, /^Read the unavailable reason beside the masked probe\. If a genuinely English lesson is unconfirmed, set lang: en on that lesson/);
+	assert.doesNotMatch(itemCueGuides(view)[0]!.could, /rerun|completed banks keep/);
+	assert.match(itemCueGuides(view)[0]!.could, / Until every bank with included questions can run, the course row has no combined masked score, though eligible banks can still score on their own\.$/);
 });
 
 test("Item cues warns above both modes that English word lists follow the course locale only", () => {
