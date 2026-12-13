@@ -9,7 +9,7 @@ import { parseFragment, type DefaultTreeAdapterTypes } from "parse5";
 import { parseCourse, courseHash } from "../src/inspect.ts";
 import { type SolverCue, SOLVER_CUES, binomialTail, englishEvidence, maskItem, MaskSpaceError, CUES, itemCuesView, keyedChoices, parseItemCues as readItemCues, prepareItemCues, probeOrder, PROMPT_VERSION } from "../src/item-cues.ts";
 import { renderItemCues } from "../src/item-cues-view.ts";
-import { itemCueGuides } from "../src/guides.ts";
+import { GUIDES, itemCueGuides } from "../src/guides.ts";
 import { readHtmlCourse } from "../src/html.ts";
 import type { Report } from "../src/report.ts";
 import { reviewStatus } from "../src/sections.ts";
@@ -34,7 +34,7 @@ function fixture() {
 	return { ok: true, schema: "praxity-inspect/1", projectionVersion: 2, studioVersion: "synthetic", revision: "a".repeat(64), course: { title: "Synthetic cue banks", locale: "en" }, lessons: [lesson("leaking", [...planted]), lesson("clean", [{ options: balanced }])] };
 }
 const load = () => parseCourse(JSON.stringify(fixture()));
-const HOLD_DETAIL = "The masked probe cannot run until the course confirms its lessons are in English. Set the course language to English (locale: en in course.yaml) or the language of each lesson (lang: en in the lesson). Then ask your AI assistant to inspect the course again with a Studio version that reports lesson language, and to run the probes again.";
+const HOLD_DETAIL = "The masked probe runs on English lessons only. Confirm English only for lessons that are actually in English: set lang: en on each English lesson (or locale: en in course.yaml only if the whole course is English). Never change a non-English lesson's language to get a score. Then ask your AI assistant to inspect the course again with a Studio build that reports lesson language, and rerun the probe only for eligible English banks.";
 const HELD = { applies: false as const, reason: "language-unconfirmed" as const, detail: HOLD_DETAIL };
 function probeMetadata(course: ReturnType<typeof load>) {
 	return { bundleId: "synthetic-bundle", seed: 0, optionOrder: Object.fromEntries(keyedChoices(course).items.map(item => [item.ref, probeOrder(item, 0)])),
@@ -391,7 +391,7 @@ test("French and missing course.locale never produce a masked score", async cont
 			assert.deepEqual(row.masked, HELD);
 			assert.equal("p" in row.masked!, false); assert.equal("pLow" in row.masked!, false);
 		}
-		assert.match(renderItemCues(view), /cannot run until the course confirms its lessons are in English/);
+		assert.match(renderItemCues(view), /The masked probe runs on English lessons only\./);
 		assert.equal(itemCuesView(course).course.masked?.applies, false);
 	}
 });
@@ -457,8 +457,8 @@ test("unavailable masked populations discard injected scores and never emit scor
 		const view = itemCuesView(course, supplied);
 		for (const row of [view.course, ...view.banks]) assert.deepEqual(row.masked, HELD);
 		const html = renderItemCues(view);
-		assert.match(html, /cannot run until the course confirms its lessons are in English/);
-		for (const panel of [html.slice(html.indexOf('class="mode-chart"'), html.indexOf('class="mode-table"')), html.slice(html.indexOf('class="mode-table"'))]) assert.equal(panel.split(HOLD_DETAIL).length - 1, 1, "The full hold detail appears once in each mode");
+		assert.match(html, /The masked probe runs on English lessons only\./);
+		for (const panel of [html.slice(html.indexOf('class="mode-chart"'), html.indexOf('class="mode-table"')), html.slice(html.indexOf('class="mode-table"'))]) assert.equal(panel.split(HOLD_DETAIL.replaceAll("'", "&#39;")).length - 1, 1, "The full hold detail appears once in each mode");
 		assert.doesNotMatch(html, /Stop and ask|compute masked tails by hand/);
 		assert.doesNotMatch(html, /Masked guessing-cue responses|masked solver picked/);
 	}
@@ -883,7 +883,7 @@ test("writing checks, general qualifiers and structured solver causes have separ
 	assert.match(chartMode, /<li[^>]*>In 2 items, two options may mean the same thing\. Check their meaning\./);
 	assert.match(html, /<h4>Option wording to review<\/h4>/); assert.match(chartMode, /<th scope="colgroup" colspan="2"[^>]*>Option wording to review<\/th>/); assert.match(html, /They find wording to reread, not a cue to the key\./); assert.match(html, /<ul><li[^>]*>/);
 	assert.match(html, /Chosen option/); assert.match(html, /Red square/);
-	assert.match(renderItemCues(itemCuesView(load())), /Probes not run/);
+	assert.match(renderItemCues(itemCuesView(load())), /Masked probe unavailable on all 2 banks \(English not confirmed\)\./);
 	assert.match(renderItemCues(itemCuesView(load())), /A bank can pass every scripted check and still give away its keys\./);
 });
 
@@ -913,7 +913,7 @@ test("bundle CLI strips canaries from typed inspect inputs and refuses unsupport
 	for (const [name, input] of [["legacy", join(dir, "legacy.json")], ["legacy-native", join(dir, "legacy-native.json")], ["typed", join(dir, "typed.json")], ["typed-markdown", join(dir, "typed-markdown.json")], ["export", exported]]) {
 		const out = join(dir, `bundle-${name}`), cli = spawnSync(process.execPath, [resolve("src/cli.ts"), "prepare", "item-cues", input!, "--out", out, "--diagnostics"], { encoding: "utf8" });
 		if (!["typed", "typed-markdown"].includes(name!)) {
-			assert.notEqual(cli.status, 0); assert.ok(cli.stderr.includes(name === "export" ? "`report` still runs on HTML exports." : "This inspect file has no answer keys."));
+			assert.notEqual(cli.status, 0); assert.ok(cli.stderr.includes(name === "export" ? "Item-cue probes can't run on HTML exports." : "Item-cue probes can't run on schema 0 inspect files"));
 			await assert.rejects(readdir(out), { code: "ENOENT" });
 			continue;
 		}
@@ -1018,7 +1018,7 @@ test("small-bank limits are evaluated separately for high and low tails", () => 
 	const html = renderItemCues(view);
 	assert.match(html, /Chance of this few or fewer right by guessing: Too few items to show fewer right than guessing/);
 	assert.match(html, /Chance of this many or more right by guessing: Too few items to show more right than guessing/);
-	assert.match(html, /If any bank can(?:&#39;|')t run, the course row has no masked score/);
+	assert.match(html, /If any bank can(?:&#39;|')t run, the course row has no combined masked score, though completed banks keep their own scores/);
 });
 
 test("absent bank patterns do not prescribe changes and spreads use separate tables", async () => {
@@ -1141,7 +1141,7 @@ test("cover answers sort by action needed and show solver names in visible text"
 test("probe preparation requires projection-2 schema-1 inspect JSON, including stdin, while HTML scripted reports still work", async context => {
 	const dir = await mkdtemp(join(tmpdir(), "trace-item-cues-inspect-only-")); context.after(() => rm(dir, { recursive: true, force: true }));
 	const setup = "Blind probes need Studio's inspect JSON. Run `praxity inspect <course-folder> --schema 1 > course.json`, then `praxity-trace prepare item-cues course.json --out <new-empty-folder>`.";
-	const refusal = setup + " `report` still runs on HTML exports.";
+	const refusal = "Item-cue probes can't run on HTML exports. Scripted checks and other model views still work. For Studio courses, inspect with --schema 1.";
 	const exported = join(dir, "html"); await mkdir(exported);
 	const data = { question: String.raw`Which colour?<span style="display:/*c*/none">COMMENT_CANARY</span><span style="display:n\6f ne">ESCAPED_CANARY</span>`, options: [{ text: "Red", correct: true }, { text: "Blue", correct: false }] };
 	const native = JSON.stringify({ type: "assessment", data }).replace(/&/g, "&amp;").replace(/'/g, "&#39;");
@@ -1149,8 +1149,9 @@ test("probe preparation requires projection-2 schema-1 inspect JSON, including s
 	const schema0 = { ok: true, schema: "praxity-inspect/0", studioVersion: "synthetic", course: { title: "Synthetic", locale: "en" }, lessons: [] };
 	const missingProjection = { ...fixture(), projectionVersion: undefined };
 	const expectedJson = setup;
-	const expectedKeys = "This inspect file has no answer keys. Update Studio, run the same inspect command again, and prepare from the new file.";
-	const inputs = [["<html>not inspect</html>", expectedJson], ["plain prose", expectedJson], ["{}", setup], [JSON.stringify(schema0), expectedKeys], [JSON.stringify(missingProjection), expectedKeys], [JSON.stringify({ ...fixture(), projectionVersion: 1 }), expectedKeys], [JSON.stringify({ ...fixture(), projectionVersion: 3 }), "This inspect file is newer than this Trace. Update Trace."]];
+	const expectedKeys = "Item-cue probes can't run on schema 0 inspect files, even with raw keys. Scripted checks and other model views still work. Update Studio and inspect with --schema 1.";
+	const expectedProjection = "Item-cue probes can't run on schema 1 inspect files without projection 2 because question data may be incomplete. Scripted checks and other model views still work. Update Studio and inspect with --schema 1.";
+	const inputs = [["<html>not inspect</html>", expectedJson], ["plain prose", expectedJson], ["{}", setup], [JSON.stringify(schema0), expectedKeys], [JSON.stringify(missingProjection), expectedProjection], [JSON.stringify({ ...fixture(), projectionVersion: 1 }), expectedProjection], [JSON.stringify({ ...fixture(), projectionVersion: 3 }), "This inspect file is newer than this Trace. Update Trace."]];
 	for (const [i, [input, expected]] of inputs.entries()) {
 		const out = join(dir, `stdin-${i}`), cli = spawnSync(process.execPath, [resolve("src/cli.ts"), "prepare", "item-cues", "-", "--out", out], { input, encoding: "utf8" });
 		assert.notEqual(cli.status, 0); assert.ok(cli.stderr.includes(expected!), cli.stderr); assert.doesNotMatch(cli.stderr, /Error:|at readCourse|node:internal/);
@@ -1285,7 +1286,9 @@ test("ordinary Studio inline formatting stays eligible without attributes that c
 test("report setup commands appear only on course rows and the skill reads the manifest version", async () => {
 	const html = renderItemCues(itemCuesView(load()));
 	assert.doesNotMatch(html, /0 items left out|with schema 1 inspect JSON, projection 2/);
-	assert.equal((html.match(/Ask your AI assistant to run the item-cue probes\./g) ?? []).length, 1, "One course instruction under the results table, never repeated per bank or display mode");
+	assert.doesNotMatch(html, /Ask your AI assistant to run/, "No bank can run, so nothing invites a run");
+	const ready = renderItemCues(itemCuesView(parseCourse(JSON.stringify(authored()))));
+	for (const panel of [ready.slice(ready.indexOf('class="mode-chart"'), ready.indexOf('class="mode-table"')), ready.slice(ready.indexOf('class="mode-table"'))]) assert.equal((panel.match(/Ask your AI assistant to run it on 2 eligible banks/g) ?? []).length, 1, "One course instruction per display mode, never repeated per bank");
 	assert.doesNotMatch(html, /praxity inspect|praxity-trace prepare/);
 	const skill = await readFile(resolve("skill/SKILL.md"), "utf8");
 	assert.match(skill, /Copy `view`, `promptVersion`, `courseHash` and `bundleId` from the bundle manifest/);
@@ -1340,8 +1343,8 @@ test("CLI defaults to masked only and optional diagnostics never change its resu
 			assert.match(html, /<caption>Course: Masked probe, answers<\/caption>/);
 			assert.doesNotMatch(html, /<strong>Probes not run\.<\/strong>/);
 			for (const [ran, caption, guide] of [
-				[Boolean(view.course.choicesOnly), "Choices-only probe, answers", "Choices-only probe above guessing"],
-				[Boolean(view.course.coverTheOptions), "question answers and judgements", "Questions answered differently from the key, or not at all"],
+				[Boolean(view.course.choicesOnly), "Choices-only probe, answers", "Choices-only diagnostic results"],
+				[Boolean(view.course.coverTheOptions), "question answers and judgements", "Cover-the-options diagnostic results"],
 			] as const) {
 				assert.equal(html.includes(`<caption>Course: ${caption}</caption>`), ran);
 				assert.equal(html.includes(`<dt>${guide}</dt>`), ran);
@@ -1365,7 +1368,8 @@ test("unavailable masked answers without diagnostics keep probes unscored", () =
 		const view = itemCuesView(load(), parseItemCues(JSON.stringify({ ...held, choicesOnly: plain, coverTheOptions: cover }), load()));
 		for (const row of [view.course, ...view.banks]) assert.equal(row.probeStatus, plain || cover ? "Probes scored" : "Probes not run");
 		const html = renderItemCues(view);
-		assert.equal(html.includes("<strong>Probes not run.</strong>"), !plain && !cover);
+		assert.ok(html.includes("<p>Masked probe unavailable on all 2 banks (English not confirmed).</p>"));
+		assert.doesNotMatch(html, /Masked probe scored|Probes not run/);
 		assert.equal(html.includes("<caption>Course: Choices-only probe, answers</caption>"), Boolean(plain));
 		assert.equal(html.includes("<caption>Course: question answers and judgements</caption>"), Boolean(cover));
 	}
@@ -1468,10 +1472,10 @@ test("deny-only text conflicts screen every stem with options despite an erroneo
 		const result = await activated(context, raw);
 		assert.equal(result.rows.length, 8, stem); noMaskedScore(result.view.course.masked); noMaskedScore(result.view.banks[1]!.masked);
 		assert.ok(!result.view.banks[1]!.masked.applies); assert.equal(result.view.banks[1]!.masked.reason, "language");
-		assert.match(result.view.banks[1]!.masked.detail, /2\.1\.1 \(words from another language/);
+		assert.match(result.view.banks[1]!.masked.detail, /^Listed non-English or homograph words matched in this bank \(2\.1\.1: /);
 		assert.equal(result.view.course.count, 9); assert.equal(result.view.banks[1]!.count, 1);
 		assert.ok(result.view.banks[0]!.masked.applies);
-		assert.match(renderItemCues(result.view), /Can't run: other language found/);
+		assert.match(renderItemCues(result.view), /Unavailable \(listed-word hit\)/);
 	}
 	const raw = authored(); raw.lessons = [raw.lessons[0]!];
 	const template = structuredClone(raw.lessons[0]!.pages[0]!.blocks[0]!);
@@ -1646,7 +1650,7 @@ test("undeclared course language and malformed provenance stay unconfirmed with 
 		for (const row of [result.view.course, ...result.view.banks]) {
 			noMaskedScore(row.masked); assert.ok(!row.masked.applies); assert.equal(row.masked.reason, "language-unconfirmed");
 			assert.match(row.masked.detail, /locale: en.*course\.yaml/); assert.match(row.masked.detail, /lang: en.*lesson/);
-			assert.match(row.masked.detail, /Studio version that reports lesson language/); assert.doesNotMatch(row.masked.detail, /conflict/i);
+			assert.match(row.masked.detail, /Studio build that reports lesson language/); assert.doesNotMatch(row.masked.detail, /conflict/i);
 		}
 	}
 });
@@ -1725,17 +1729,18 @@ test("key length and position advice appears only when the counts give a reason"
 	assert.match(renderItemCues(itemCuesView(repeated(balanced, 20, false))), /Turn on shuffle\. If order must be fixed, spread keys across positions\./);
 });
 
-test("the results table says once that probes have not run and separates ready from blocked banks", () => {
+test("the results table separates ready from blocked banks and invites no run when none is ready", () => {
 	const blocked = itemCuesView(load()), html = renderItemCues(blocked);
 	const overview = html.slice(html.indexOf("<caption>Probe results"), html.indexOf('<details class="method">'));
 	assert.doesNotMatch(overview, /Not run|Choices-only|Cover-the-options/);
-	assert.match(overview, /Can(?:&#39;|')t run: English not confirmed/);
-	assert.match(overview, /<strong>Probes not run\.<\/strong> Ask your AI assistant to run the item-cue probes\. This table then shows how many keys the solvers found and how that compares with guessing\./);
-	assert.ok(itemCueGuides(blocked).some(reading => reading.see === "The masked probe can't run on a bank"));
+	assert.match(overview, /<td[^>]*>Unavailable \(English not confirmed\)<\/td>/);
+	assert.match(overview, /<p>Masked probe unavailable on all 2 banks \(English not confirmed\)\.<\/p>/);
+	assert.doesNotMatch(overview, /Ask your AI assistant to run/);
+	assert.ok(itemCueGuides(blocked).some(reading => reading.see === "Masked probe unavailable on a bank"));
 	const ready = itemCuesView(parseCourse(JSON.stringify(authored())));
 	assert.ok(ready.course.masked.applies);
-	assert.match(renderItemCues(ready), /<td[^>]*>Ready, not run yet<\/td>/);
-	assert.ok(!itemCueGuides(ready).some(reading => reading.see === "The masked probe can't run on a bank"));
+	assert.match(renderItemCues(ready), /<td[^>]*>Ready, not run<\/td>/);
+	assert.ok(!itemCueGuides(ready).some(reading => reading.see === "Masked probe unavailable on a bank"));
 });
 
 test("change advice appears only in rows with flagged items and once per pattern in an item", () => {
@@ -1776,13 +1781,13 @@ test("Chart mode shows one cue matrix and opens detail only for banks with somet
 test("the probe table gives way to one sentence in Chart mode until a probe scores", () => {
 	const panels = (html: string): [string, string] => [html.slice(html.indexOf('class="mode-chart"'), html.indexOf('class="mode-table"')), html.slice(html.indexOf('class="mode-table"'))];
 	const [readyChart, readyTable] = panels(renderItemCues(itemCuesView(parseCourse(JSON.stringify(authored())))));
-	assert.match(readyChart, /<p><strong>Probes not run\.<\/strong> Ask your AI assistant to run the item-cue probes\.<\/p>/);
-	assert.doesNotMatch(readyChart, /Probe results|Ready, not run yet|Right answers expected from guessing/);
-	assert.match(readyTable, /<caption>Probe results: course, then each bank<\/caption>[\s\S]*Ready, not run yet[\s\S]*<strong>Probes not run\.<\/strong> Ask your AI assistant to run the item-cue probes\. This table then shows/);
+	assert.match(readyChart, /<p>Masked probe not run \(optional\)\. Ask your AI assistant to run it on 2 eligible banks for solver evidence\.<\/p>/);
+	assert.doesNotMatch(readyChart, /Probe results|Ready, not run|Right answers expected from guessing/);
+	assert.match(readyTable, /<caption>Probe results: course, then each bank<\/caption>[\s\S]*Ready, not run[\s\S]*<p>Masked probe not run \(optional\)\. Ask your AI assistant to run it on 2 eligible banks for solver evidence\.<\/p>/);
 	const [blockedChart, blockedTable] = panels(renderItemCues(itemCuesView(load())));
-	assert.doesNotMatch(blockedChart, /Probe results|Probes not run/);
-	assert.match(blockedChart, /<\/details><p>The masked probe cannot run until the course confirms its lessons are in English\./);
-	assert.match(blockedTable, /<caption>Probe results: course, then each bank<\/caption>[\s\S]*<p>The masked probe cannot run until the course confirms its lessons are in English\./);
+	assert.doesNotMatch(blockedChart, /Probe results|Ask your AI assistant to run/);
+	assert.match(blockedChart, /<\/details><p>Masked probe unavailable on all 2 banks \(English not confirmed\)\.<\/p><p>The masked probe runs on English lessons only\./);
+	assert.match(blockedTable, /<caption>Probe results: course, then each bank<\/caption>[\s\S]*<p>The masked probe runs on English lessons only\./);
 	const [scoredChart, scoredTable] = panels(renderItemCues(itemCuesView(load(), parseItemCues(JSON.stringify(payload()), load()))));
 	for (const panel of [scoredChart, scoredTable]) assert.match(panel, /<caption>Probe results: course, then each bank<\/caption>/);
 	assert.ok(scoredChart.indexOf("Items flagged by pattern") < scoredChart.indexOf("Probe results"), "Solver results follow the measurements");
@@ -1819,21 +1824,86 @@ test("Chart mode keeps the probe table when banks can't run for different reason
 	assert.deepEqual([view.course, ...view.banks].map(row => [row.probeStatus, row.masked.applies]), [["Probes not run", false], ["Probes not run", true], ["Probes not run", false]]);
 	const chart = chartPanel(renderItemCues(view));
 	assert.match(chart, /<caption>Probe results: course, then each bank<\/caption>/);
-	assert.doesNotMatch(chart, /<p><strong>Probes not run\.<\/strong> Ask your AI assistant to run the item-cue probes\.<\/p>/);
-	assert.match(chart, /<\/table><\/div><p><strong>Probes not run\.<\/strong>[^<]*<\/p><p>The masked probe cannot run on the banks holding these items, which are in another language or contain its words: 2\.1\.1\./);
+	assert.match(chart, /<\/table><\/div><p>Masked probe on 2 banks: 1 eligible not run \(optional\), 1 blocked \(declared non-English\)\. No combined course score\. Ask your AI assistant to run the 1 eligible bank\.<\/p><p>This bank(?:&#39;|')s lesson or course language is not English \(2\.1\.1\)/);
 });
 
 test("Reviews in this report place the item-cue probes by what the course and its input allow", async context => {
 	const MODEL = ["Alignment", "Learner tasks", "Concepts", "Terms", "Diagram opportunities", "Confusable concepts"];
-	const SEE = `See <a href="#item-cues">Item cues</a> for what to change.`;
 	const projection2 = { schema: "praxity-inspect/1", studioVersion: "synthetic", projectionVersion: 2 as const };
 	const status = (itemCues: Report["itemCues"], source: Report["source"] = projection2) => reviewStatus({ source, itemCues } as Report);
 	const noChoices = fixture(); noChoices.lessons.forEach(lesson => { lesson.pages[0]!.blocks = []; });
-	assert.deepEqual(status(itemCuesView(parseCourse(JSON.stringify(noChoices)))), { ran: [], notRun: MODEL, cantRun: [], doesNotApply: [{ review: "Item-cue probes", reason: "the course has no choice questions", next: "" }] });
-	assert.deepEqual(status(itemCuesView(load()), { schema: "praxity-inspect/1", studioVersion: "synthetic" }).cantRun, [{ review: "Item-cue probes", reason: "Trace was given no answer keys", next: "Update Studio, then ask your AI assistant to inspect the course again." }]);
+	assert.deepEqual(status(itemCuesView(parseCourse(JSON.stringify(noChoices)))), { ran: [], notRun: MODEL, itemCues: { lines: ["Item-cue probes don't apply (no choice questions in this course)."], seeCues: false } });
+	assert.deepEqual(status(itemCuesView(load()), { schema: "praxity-inspect/1", studioVersion: "synthetic" }).itemCues.lines, ["Item-cue probes can't run on schema 1 inspect files without projection 2 because question data may be incomplete. Scripted checks and other model views still work. Update Studio and inspect with --schema 1."]);
 	const excluded = fixture();
 	for (const lesson of excluded.lessons) for (const block of lesson.pages[0]!.blocks) { block.assessment.correctness = "open"; block.assessment.options.forEach(option => { option.correct = false; }); }
-	assert.deepEqual(status(itemCuesView(parseCourse(JSON.stringify(excluded)))).cantRun, [{ review: "Item-cue probes", reason: "Trace couldn't check any choice question", next: SEE }]);
-	assert.deepEqual(status(itemCuesView(parseCourse(JSON.stringify(authored())))), { ran: [], notRun: [...MODEL, "Item-cue probes"], cantRun: [], doesNotApply: [] });
-	assert.deepEqual(status((await activated(context)).view), { ran: ["Item-cue probes"], notRun: MODEL, cantRun: [], doesNotApply: [] });
+	assert.deepEqual(status(itemCuesView(parseCourse(JSON.stringify(excluded)))).itemCues.lines, ["None of the 9 choice questions could be checked (see Excluded items)."]);
+	assert.deepEqual(status(itemCuesView(parseCourse(JSON.stringify(authored())))), { ran: [], notRun: MODEL, itemCues: { lines: ["Masked probe not run (optional). Ask your AI assistant to run it on 2 eligible banks for solver evidence."], seeCues: false } });
+	assert.deepEqual(status((await activated(context)).view).itemCues.lines[0], "Masked probe scored on all 2 banks.");
+});
+
+test("masked status counts scored, ready and blocked banks and invites a run only for ready banks", async context => {
+	const head = (view: ReturnType<typeof itemCuesView>) => reviewStatus({ source: { schema: "praxity-inspect/1", studioVersion: "synthetic", projectionVersion: 2 }, itemCues: view } as Report).itemCues;
+	const cell = (html: string, label: string) => html.slice(html.indexOf("<caption>Probe results")).match(new RegExp(`<th scope="row"[^>]*>${label}</th><td[^>]*>\\d+</td><td[^>]*>[^<]*</td><td[^>]*>([^<]*)</td>`))![1]!;
+	const ready = itemCuesView(parseCourse(JSON.stringify(authored())));
+	assert.deepEqual(head(ready), { lines: ["Masked probe not run (optional). Ask your AI assistant to run it on 2 eligible banks for solver evidence."], seeCues: false });
+	assert.equal(cell(renderItemCues(ready), "Course"), "Ready, not run");
+	const held = itemCuesView(load()), heldHtml = renderItemCues(held);
+	assert.deepEqual(head(held).lines, ["Masked probe unavailable on all 2 banks (English not confirmed)."]);
+	assert.equal(cell(heldHtml, "Course"), "Unavailable (English not confirmed)");
+	assert.doesNotMatch(heldHtml, /Ask your AI assistant to run|Probes not run/);
+	const french = authored(); french.lessons[1]!.language = { value: "fr", source: "lesson" };
+	const waiting = itemCuesView(parseCourse(JSON.stringify(french))), waitingHtml = renderItemCues(waiting);
+	assert.deepEqual(head(waiting), { lines: ["Masked probe on 2 banks: 1 eligible not run (optional), 1 blocked (declared non-English). No combined course score. Ask your AI assistant to run the 1 eligible bank."], seeCues: true });
+	assert.equal(cell(waitingHtml, "Course"), "No combined score (1 of 2 banks ready; 1 blocked)");
+	assert.equal(cell(waitingHtml, "L1 · leaking"), "Ready, not run");
+	assert.equal(cell(waitingHtml, "L2 · clean"), "Unavailable (declared non-English)");
+	const scored = (await activated(context, french)).view, scoredHtml = renderItemCues(scored);
+	assert.deepEqual(head(scored).lines, ["Masked probe scored on 1 of 2 banks. 1 blocked (declared non-English). No combined course score.", "Choices-only diagnostic scored (9 of 9 included items).", "Cover-the-options not judged (0 of 9 items judged)."]);
+	assert.equal(cell(scoredHtml, "Course"), "No combined score (1 of 2 banks scored)");
+	assert.match(cell(scoredHtml, "L1 · leaking"), /^\d+ \/ 8$/);
+	assert.doesNotMatch(scoredHtml, /Ask your AI assistant to run/);
+	assert.deepEqual(itemCueGuides(scored).map(reading => reading.see), ["Masked probe unavailable on a bank", GUIDES["item-cues"][0]!.see, "Choices-only diagnostic results", "Cover-the-options diagnostic results"]);
+	assert.deepEqual(head((await activated(context)).view).lines.slice(0, 1), ["Masked probe scored on all 2 banks."]);
+	const partial = await activated(context, authored(), 17, true);
+	partial.answer.coverTheOptions.answers[0] = { ...partial.answer.coverTheOptions.answers[0]!, coverJudgement: "matches" } as never;
+	(partial.answer.coverTheOptions as Record<string, unknown>).judgeModel = "judge";
+	const judged = itemCuesView(partial.course, readItemCues(JSON.stringify(partial.answer), partial.course, JSON.stringify(partial.operator)));
+	assert.equal(head(judged).lines.at(-1), "Cover-the-options partly judged (1 of 9 items judged, 8 not judged).");
+	const excluded = authored(); excluded.lessons[1]!.pages[0]!.blocks[0]!.assessment.selectionMode = "multiple";
+	const allExcluded = renderItemCues(itemCuesView(parseCourse(JSON.stringify(excluded))));
+	assert.equal(cell(allExcluded, "L2 · clean"), "All excluded");
+	assert.equal(cell(allExcluded, "Course"), "Ready, not run");
+});
+
+test("declared language and listed words are separate reasons, each with its references and remedy", () => {
+	const raw = authored(); raw.lessons[0]!.language = { value: "fr-CA", source: "lesson" };
+	replaceOptions(raw, ["Toujours rouge", "Blue", "Green", "Violet"]);
+	const view = itemCuesView(parseCourse(JSON.stringify(raw))), html = renderItemCues(view);
+	assert.match(view.banks[0]!.masked.applies ? "" : view.banks[0]!.masked.detail, /^This bank's lesson or course language is not English \(1\.1\.1, 1\.1\.2, [^)]*\), so the masked probe does not apply\. Never change a lesson's language to get a score; review this bank by hand\.$/);
+	assert.equal(view.banks[1]!.masked.applies ? "" : view.banks[1]!.masked.detail, "Listed non-English or homograph words matched in this bank (2.1.1: toujours, with 1 of 9 words on the English list). Word hits do not prove language. Review this bank by hand, and do not edit question text just to pass masking.");
+	assert.equal(reviewStatus({ source: { schema: "praxity-inspect/1", studioVersion: "synthetic", projectionVersion: 2 }, itemCues: view } as Report).itemCues.lines[0], "Masked probe unavailable on all 2 banks (declared non-English; listed-word hit).");
+	assert.match(chartPanel(html), /<caption>Probe results: course, then each bank<\/caption>/);
+	assert.doesNotMatch(html, /words from another language|other language found|Set the course language to English/);
+	const unconfirmed = authored(); unconfirmed.lessons[0]!.language = { value: "fr", source: "lesson" }; delete (unconfirmed.lessons[1] as { language?: unknown }).language;
+	const course = itemCuesView(parseCourse(JSON.stringify(unconfirmed))).course;
+	assert.match(course.masked.applies ? "" : course.masked.detail, /so the masked probe does not apply\.[^]*Lesson language not confirmed as English for 2\.1\.1\./);
+	assert.match(renderItemCues(itemCuesView(parseCourse(JSON.stringify(unconfirmed)))), /<td[^>]*>Unavailable \(declared non-English; English not confirmed\)<\/td>/);
+});
+
+test("the English remedy never asks to declare English on a non-English lesson", () => {
+	const view = itemCuesView(load()), html = renderItemCues(view);
+	for (const text of [view.banks[0]!.masked.applies ? "" : view.banks[0]!.masked.detail, ...itemCueGuides(view).map(reading => reading.could), html]) {
+		assert.doesNotMatch(text, /Set the course language to English|or the language of each lesson \(lang: en|run the probes again/);
+	}
+	assert.equal(view.banks[0]!.masked.applies ? "" : view.banks[0]!.masked.detail, "The masked probe runs on English lessons only. Confirm English only for lessons that are actually in English: set lang: en on each English lesson (or locale: en in course.yaml only if the whole course is English). Never change a non-English lesson's language to get a score. Then ask your AI assistant to inspect the course again with a Studio build that reports lesson language, and rerun the probe only for eligible English banks.");
+	assert.match(html, /<li>A lesson(?:&#39;|')s language isn(?:&#39;|')t confirmed as English\. Confirm English only for lessons that are actually in English: set lang \(such as en or en-CA\) on each English lesson, or set locale in course\.yaml only if the whole course is English\. Never declare English on a non-English lesson to get a score\./);
+	assert.match(itemCueGuides(view)[0]!.could, /^Read the unavailable reason beside the masked probe\. If a genuinely English lesson is unconfirmed, set lang: en on that lesson/);
+});
+
+test("Item cues warns above both modes that English word lists follow the course locale only", () => {
+	const lead = (html: string) => html.slice(0, html.indexOf('class="mode-chart"'));
+	const warning = "Most scripted cues use English word lists from the course locale only (Studio defaults an omitted locale to en). Totals and flags on any non-English lessons, items or unmarked passages are not reliable. Duplicate, near-duplicate and shared-opening checks work in any language.";
+	assert.ok(lead(renderItemCues(itemCuesView(load()))).replace(/<details[^]*?<\/details>/g, "").includes(warning));
+	const raw = fixture(); raw.course.locale = "fr";
+	assert.ok(!renderItemCues(itemCuesView(parseCourse(JSON.stringify(raw)))).includes(warning));
 });

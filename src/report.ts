@@ -17,13 +17,13 @@ import { EMPHASIS_STYLE, type EmphasisView } from "./emphasis.ts";
 import { CONCEPTS_STYLE, type ConceptsView } from "./concepts-view.ts";
 import { TASKS_STYLE, type TasksView } from "./tasks.ts";
 import { FILTER_ALL, method, MODES_ALL, MODES_SCRIPT, MODES_STYLE, outline, sectionHead } from "./modes.ts";
-import { reviewStatus, SECTIONS, type Unavailable } from "./sections.ts";
+import { reviewStatus, SECTIONS } from "./sections.ts";
 import { SCROLL_HINT_SCRIPT, SCROLL_HINT_STYLE } from "./scrollhint.ts";
 import { COMMENTS_MARKUP, COMMENTS_SCRIPT, COMMENTS_STYLE } from "./comments.ts";
 import { THEME_HEAD_SCRIPT, THEME_SCRIPT, THEME_STYLE, THEME_SWITCH, themeable } from "./theme.ts";
 import { type LessonAnatomy, type Rhythm, rhythm } from "./anatomy.ts";
 import { lessonTitle, pageKey, pageLink } from "./places.ts";
-import type { ItemCuesView } from "./item-cues.ts";
+import { probeInputLimit, type ItemCuesView } from "./item-cues.ts";
 
 export interface Report {
 	tool: { name: "Praxity Trace"; version: string };
@@ -85,7 +85,7 @@ export function buildReport(
 		language,
 		emphasis,
 		...models,
-		guides: { ...(models.tasks ? GUIDES : baseGuides), trace: traceGuides(traceReviews(trace)), "item-cues": itemCueGuides(models.itemCues) },
+		guides: { ...(models.tasks ? GUIDES : baseGuides), trace: traceGuides(traceReviews(trace)), "item-cues": itemCueGuides(models.itemCues, probeInputLimit(source)) },
 	};
 }
 
@@ -517,10 +517,9 @@ function expandedEvidence(report: Report): string {
 }
 
 function reviewsLine(report: Report): string {
-	const { ran, notRun, cantRun, doesNotApply } = reviewStatus(report);
+	const { ran, notRun, itemCues } = reviewStatus(report);
 	const names = (items: string[]) => items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : items[0] ?? "none";
-	const unavailable = (label: string, items: Unavailable[]) => items.map((item) => ` ${label}: ${esc(item.review)} (${esc(item.reason)}).${item.next ? ` ${item.next}` : ""}`).join("");
-	return `<p class="meta reviews"><strong>Reviews in this report.</strong> Ran: ${esc(names(ran))}.${notRun.length ? ` Not run: ${esc(names(notRun))}. Your AI assistant can run ${notRun.length > 1 ? "these" : "this"} with Trace.` : ""}${unavailable("Can't run", cantRun)}${unavailable("Doesn't apply", doesNotApply)}</p>`;
+	return `<p class="meta reviews"><strong>Reviews in this report.</strong> Ran: ${esc(names(ran))}.${notRun.length ? ` Not run: ${esc(names(notRun))}. Your AI assistant can run ${notRun.length > 1 ? "these" : "this"} with Trace.` : ""}${itemCues.lines.map((line, index) => ` ${esc(line)}${index === 0 && itemCues.seeCues ? ` See <a href="#item-cues">Item cues</a>.` : ""}`).join("")}</p>`;
 }
 
 function about(report: Report): string {

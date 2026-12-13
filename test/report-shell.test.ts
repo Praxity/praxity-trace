@@ -445,7 +445,7 @@ test("the head keeps one meta line and the reviews in this report, and About thi
 	const head = page.slice(page.indexOf('<div class="report-head">'), page.indexOf("</div>", page.indexOf('<div class="report-head">')));
 	assert.equal([...head.matchAll(/<p class="meta">/g)].length, 2);
 	assert.match(head, /<p class="meta">9 lessons, 37 pages\. Page numbers read lesson\.page: 3\.9 is lesson 3, page 9\.<\/p>\n<p class="meta">Word counts, block counts and times can be low, for the reasons in the <a href="#coverage">coverage note<\/a>\.<\/p>/);
-	assert.match(head, /<p class="meta reviews"><strong>Reviews in this report\.<\/strong> Ran: none\. Not run: Alignment, Learner tasks, Concepts, Terms, Diagram opportunities and Confusable concepts\. Your AI assistant can run these with Trace\. Can't run: Masked item-cue probe \(English not confirmed\)\. See <a href="#item-cues">Item cues<\/a> for what to change\.<\/p>/);
+	assert.match(head, /<p class="meta reviews"><strong>Reviews in this report\.<\/strong> Ran: none\. Not run: Alignment, Learner tasks, Concepts, Terms, Diagram opportunities and Confusable concepts\. Your AI assistant can run these with Trace\. Masked probe unavailable on all 8 banks \(English not confirmed\)\. See <a href="#item-cues">Item cues<\/a>\.<\/p>/);
 	assert.doesNotMatch(head, /Coverage note|Read from Studio|source-evidence/);
 	const about = page.slice(page.indexOf('<section class="about" aria-labelledby="about">'));
 	assert.equal(page.lastIndexOf("<section"), page.indexOf('<section class="about" aria-labelledby="about">'), "About this report is the last section");
@@ -460,6 +460,6 @@ test("the head keeps one meta line and the reviews in this report, and About thi
 	const exported = join(directory, "html");
 	assert.equal(spawnSync(process.execPath, ["src/cli.ts", "report", "test/fixtures/html/studio", "--out", exported], { encoding: "utf8" }).status, 0);
 	const fromHtml = readFileSync(join(exported, "report.html"), "utf8");
-	assert.match(fromHtml, / Can't run: Item-cue probes \(this report was built from an HTML export\)\. Ask your AI assistant to build the report from Studio's inspect file\.<\/p>/);
+	assert.match(fromHtml, / Item-cue probes can&#39;t run on HTML exports\. Scripted checks and other model views still work\. For Studio courses, inspect with --schema 1\.<\/p>/);
 	assert.match(fromHtml, /<p class="meta">Read from an HTML export, course revision <code>/);
 });

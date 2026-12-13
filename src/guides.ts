@@ -121,11 +121,11 @@ export function traceGuides(reviews: { groups: boolean; concepts: boolean }): Re
 	return readings.length ? readings : [COURSE_ROWS_GUIDE];
 }
 
-export function itemCueGuides(view?: ItemCuesView): Reading[] {
+export function itemCueGuides(view?: ItemCuesView, inputLimit: string | null = null): Reading[] {
 	const rows = view ? [view.course, ...view.banks] : [];
 	const readings: Reading[] = [...GUIDES["item-cues"]];
-	if (rows.some(row => !row.masked.applies && row.masked.reason !== "no-included-items")) readings.unshift({ see: "The masked probe can't run on a bank", could: "The note on the masked probe gives the cause. Where it names a change, such as setting the lesson language, make it and ask your AI assistant to run the probes again. Until every bank can run, the course row has no masked score." });
-	if (rows.some(row => row.choicesOnly)) readings.push({ see: "Choices-only probe above guessing", could: "The solver found keys without reading the questions. Check whether each key it found is the only option true on its own; if so, make the distractors true statements that don't answer this question. Subject knowledge alone can also explain the result." });
-	if (rows.some(row => row.coverTheOptions)) readings.push({ see: "Questions answered differently from the key, or not at all", could: "Read the question without its options. If it allows another answer, add the detail that decides it. If the solver couldn't tell, check whether the question depends on an image or media it couldn't see.", mode: "table" });
+	if (!inputLimit && rows.some(row => !row.masked.applies && row.masked.reason !== "no-included-items")) readings.unshift({ see: "Masked probe unavailable on a bank", could: "Read the unavailable reason beside the masked probe. If a genuinely English lesson is unconfirmed, set lang: en on that lesson (or locale: en in course.yaml only if the whole course is English), reinspect with a Studio build that reports lesson language, and rerun only for eligible pending banks. Never change a non-English lesson's language or edit question wording to pass masking; review blocked banks by hand. While any bank is unavailable, the Course row has no combined masked score, though completed banks keep their own scores." });
+	if (rows.some(row => row.choicesOnly)) readings.push({ see: "Choices-only diagnostic results", could: "Read the score and guessing chance for each bank. When a solver gets more right than guessing explains without seeing the question, check whether the key is the only option true on its own and make distractors true statements that do not answer that question. Subject knowledge alone can also explain a high score." });
+	if (rows.some(row => row.coverTheOptions)) readings.push({ see: "Cover-the-options diagnostic results", could: "Read each question without its options. Where a judged answer differs from the key or gives another valid answer, tighten the question so only the key fits. Where the solver could not tell, check whether the question depends on an image or media it could not see. Unjudged answers count as neither right nor wrong.", mode: "table" });
 	return readings;
 }

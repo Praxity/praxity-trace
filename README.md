@@ -84,7 +84,9 @@ the same way, with separate solvers that never see the answer keys.
   Players that build their pages with JavaScript are not supported.
 - Rare words, sentence-structure patterns, the cohesion measures, most item-cue
   checks and the masked item-cue probe use English word lists, so they run on
-  English courses only. Other views work in any language.
+  English courses only. They use the course locale only (Studio defaults an
+  omitted locale to en), so totals and flags on any non-English lessons or
+  unmarked passages are not reliable. Other views work in any language.
 - Trace gives no scores, grades or pass marks.
 
 ## Licence

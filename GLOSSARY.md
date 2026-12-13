@@ -100,7 +100,7 @@ _Avoid_: packet, request
 One interpretation returned in a bundle's answer, tied to source pointers and the course hash.
 
 **Reviews in this report**:
-The line in the report head that lists the model reviews that ran and labels each one that didn't: Not run (your AI assistant can run it), Can't run (with the reason and what to change) or Doesn't apply (the course has nothing for it to review, such as no choice questions).
+The line in the report head that lists the model reviews that ran and those not run (your AI assistant can run them), then the item-cue probes' status: how many banks the masked probe scored, can still run or can't run and why, any diagnostics run, or why the probes can't run on this input or don't apply.
 
 **About this report**:
 The report's last section: the coverage note, the media files, assessment groups and narration recordings, and the Studio version and course revision Trace read.
