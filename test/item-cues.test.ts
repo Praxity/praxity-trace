@@ -401,7 +401,7 @@ test("operator evidence stays outside every solver-readable bundle file", async 
 	const scan = async (path: string): Promise<void> => { for (const entry of await readdir(path, { withFileTypes: true })) {
 		const file = join(path, entry.name);
 		if (entry.isDirectory()) await scan(file);
-		else assert.doesNotMatch(await readFile(file, "utf8"), /\bseed\b|optionOrder|"17"|\b17\b/, file);
+		else assert.doesNotMatch((await readFile(file, "utf8")).replaceAll(PROMPT_VERSION, ""), /\bseed\b|optionOrder|"17"|\b17\b/, file);
 	} };
 	await scan(result.bundle);
 	assert.doesNotMatch(await readFile(join(result.bundle, "masked/prompt.md"), "utf8"), /only-true-on-its-own|textbook-wording/);
@@ -473,7 +473,10 @@ test("masked bundle keeps function words, digit counts, punctuation and consiste
 	const course = parseCourse(JSON.stringify(replaceOptions(fixture(), source)));
 	for (const name of ["a", "b"]) await prepareItemCues(course, join(dir, name), 17);
 	const manifest = JSON.parse(await readFile(join(dir, "a-review/operator.json"), "utf8"));
-	assert.equal(manifest.promptVersion, "item-cues/16-projection-2");
+	assert.equal(manifest.promptVersion, "item-cues/17-projection-2");
+	assert.equal(JSON.parse(await readFile(join(dir, "a/manifest.json"), "utf8")).promptVersion, "item-cues/17-projection-2");
+	const previous = { ...payload(), promptVersion: "item-cues/16-projection-2" };
+	assert.throws(() => parseItemCues(JSON.stringify(previous), load(), { ...operatorFor(load()), promptVersion: "item-cues/16-projection-2" }), /expected view "item-cues" and promptVersion "item-cues\/17-projection-2"/);
 	assert.equal(manifest.seed, 17);
 	const a = await readFile(join(dir, "a/masked/items.json"), "utf8");
 	assert.equal(withoutIdentity(a), withoutIdentity(await readFile(join(dir, "b/masked/items.json"), "utf8")));

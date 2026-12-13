@@ -7,7 +7,7 @@ import { courseHash, type Course, type TypedText } from "./inspect.ts";
 import { buildPlaces, indexCourse, pageKey, type Places } from "./places.ts";
 import { assessmentStem, oneLine, previewText, visibleText } from "./text.ts";
 
-export const PROMPT_VERSION = "item-cues/16";
+export const PROMPT_VERSION = "item-cues/17";
 export const PROBE_SETUP = {
 	inspect: "praxity inspect <course-folder> --schema 1 > course.json",
 	prepare: "praxity-trace prepare item-cues course.json --out <new-empty-folder>",
