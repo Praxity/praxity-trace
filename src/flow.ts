@@ -19,7 +19,7 @@ const CONCERN = new Set<Status>(["narration", "after", "untaught", "no-evidence"
 
 export interface FlowView {
 	partial?: true;
-	objectives: Array<{ id: string; text: string; label: string; depth: 0 | 1; page?: string }>;
+	objectives: Array<{ id: string; ids: string; statement: string; label: string; depth: 0 | 1; page?: string }>;
 	evidence: string[];
 	pairs: Array<{ objective: string; evidence: string; status: Status }>;
 }
@@ -71,7 +71,7 @@ export function flowView(view: Omit<AlignmentView, "objectiveGroups"> & { object
 			const place = first ? view.places[first.ref] : undefined;
 			const ids = group.members.map((objective) => objective.id).join(", ");
 			const distinct = opening ? `…${first?.text.split(" ").slice(opening).join(" ")}` : first?.text ?? "";
-			return { id: group.id, text: `${ids} · ${group.members.map((objective) => objective.text).join("; ")}`, label: `${ids} · ${distinct}`, depth: group.members.some((objective) => objective.parent === null) ? 0 as const : 1 as const, page: place ? pageKey(place.lesson, place.page) : undefined };
+			return { id: group.id, ids, statement: group.members.map((objective) => objective.text).join("; "), label: `${ids} · ${distinct}`, depth: group.members.some((objective) => objective.parent === null) ? 0 as const : 1 as const, page: place ? pageKey(place.lesson, place.page) : undefined };
 		}),
 		evidence,
 		pairs,
@@ -184,7 +184,8 @@ export function renderFlow(view: FlowView, objectiveLessons: Record<string, numb
 	const label = (node: Node, x: number, anchor: "start" | "end", text: string, title: string, strong = false) =>
 		`<text class="lane${strong ? " strong" : ""}" x="${x}" y="${node.y + node.height / 2 + 5}" text-anchor="${anchor}">${esc(text)}<title>${esc(title)}</title></text>`;
 	const objectiveNodes = [...left.values()].map((node) => {
-		const full = objectiveText.get(node.key)?.text ?? node.key;
+		const objective = objectiveText.get(node.key);
+		const full = objective ? `${objective.ids} · ${objective.statement}` : node.key;
 		const concern = count((p) => p.objective === node.key && p.status !== "no-evidence") === 0;
 		return `<g class="flow-node" data-node="o" data-key="${oKey.get(node.key)}">${bar(node, x0, concern, full, objectiveText.get(node.key)?.page)}${label(node, x0 - PAD, "end", objectiveLabel(node.key), full, topLevel.has(node.key))}</g>`;
 	}).join("");
@@ -208,8 +209,8 @@ export function renderFlow(view: FlowView, objectiveLessons: Record<string, numb
 		level: 3,
 		title: "Constructive alignment flow",
 		question: "How do objectives connect to evidence, and evidence to instruction?",
-		lead: `<p class="rule">Select a node or band to highlight its paths. Press Escape to clear.</p>${method(`<p class="rule">Each band joins one objective group to one check or activity: ${total} ${total === 1 ? "band" : "bands"} in all. A check linked to two groups has two bands. Bands for checks continue to the Instruction column, which shows when the instruction comes. Bands for activities end at Evidence.</p>`)}`,
-		chart: `${keys.length ? legend(keys) : ""}
+		lead: `${method(`<p class="rule">Each band joins one objective group to one check or activity: ${total} ${total === 1 ? "band" : "bands"} in all. A check linked to two groups has two bands. Bands for checks continue to the Instruction column, which shows when the instruction comes. Bands for activities end at Evidence.</p>`)}`,
+		chart: `<p class="rule">Select a label or band to highlight its paths. Press Escape to clear.</p>${keys.length ? legend(keys) : ""}
 <div class="scroll" tabindex="0" role="region" aria-label="Constructive alignment flow">
 	<svg class="flow-chart" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" style="min-width:960px;max-width:100%;height:auto" role="img" aria-label="Constructive alignment flow: ${view.objectives.length} objective groups, ${view.evidence.length} evidence groups, ${statuses.length} instruction timings. Table mode lists the linked items.">
 <text class="page-label" x="${x0 + NODE}" y="14" text-anchor="end">Objective groups</text><text class="page-label" x="${x1}" y="14">Evidence</text>${statuses.length ? `<text class="page-label" x="${x2}" y="14">Instruction</text>` : ""}
@@ -228,9 +229,9 @@ function flowTable(view: FlowView, objectiveLessons: Record<string, number[]>): 
 		row.count += 1;
 		rows.set(key, row);
 	}
-	const text = (id: string) => view.objectives.find((objective) => objective.id === id)?.text ?? "";
+	const objective = (id: string) => view.objectives.find((candidate) => candidate.id === id);
 	const body = [...rows.values()]
-		.map((row) => `<tr data-lessons="${(objectiveLessons[row.objective] ?? []).join(" ")}"><th scope="row"><span class="objective-id">${esc(row.objective)}</span> ${esc(text(row.objective))}</th><td>${flowLabel(view, row.evidence)}</td><td>${row.status === "no-evidence" ? "–" : flowLabel(view, STATUS_LABEL[row.status])}</td><td class="num">${row.count}</td></tr>`)
+		.map((row) => `<tr data-lessons="${(objectiveLessons[row.objective] ?? []).join(" ")}"><th scope="row"><span class="objective-id">${esc(objective(row.objective)?.ids ?? row.objective)}</span> ${esc(objective(row.objective)?.statement ?? "")}</th><td>${flowLabel(view, row.evidence)}</td><td>${row.status === "no-evidence" || row.status === "practised" ? "–" : flowLabel(view, STATUS_LABEL[row.status])}</td><td class="num">${row.count}</td></tr>`)
 		.join("");
 	return `<div class="table-wrap" tabindex="0" role="region" aria-label="Constructive alignment pairs"><table class="blocks"><caption class="sr">Constructive alignment pairs</caption><thead><tr><th scope="col">Objective group</th><th scope="col">Evidence</th><th scope="col">Instruction</th><th scope="col" class="num">Pairs</th></tr></thead><tbody>${body}</tbody></table></div>`;
 }

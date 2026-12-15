@@ -89,7 +89,7 @@ for (const partial of [false, true]) test(`alignment flow keeps labels clear of 
 			assert.equal(node.title, `${id} · ${texts[id]}`, `${id} keeps its exact text on hover`);
 		}
 		assert.match(geometry.o[0]!.text ?? "", /identify a station/);
-		assert.match(html, new RegExp(`<span class="objective-id">O1</span> O1 · ${texts.O1}`), "Table mode keeps the exact text");
+		assert.match(html, new RegExp(`<span class="objective-id">O1</span> ${texts.O1}</th>`), "Table mode keeps the exact text");
 		await page.locator('.flow-node[data-node="o"]').first().locator("rect.node").first().click();
 		const lit = () => page.locator("path.flow.lit").count();
 		assert.equal(await lit(), 2, "Selecting O1 highlights its path to instruction");
