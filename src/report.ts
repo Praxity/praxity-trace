@@ -190,7 +190,7 @@ svg .grid{stroke:var(--grid)}svg .page{stroke:var(--axis)}
 svg .mark{fill:var(--ink-2)}svg .mark.check{fill:var(--accent)}svg .mark.activity{fill:none;stroke:var(--accent);stroke-width:2}
 svg [data-page]{pointer-events:all}svg .hit{fill:none;pointer-events:all}svg g:hover .hit{fill:var(--grid)}svg g:hover>.hit:has(~.crosshair){fill:none}
 svg .narration{fill:var(--ink-2)}svg .narration-estimated{fill:var(--ink-2);fill-opacity:.28;stroke:var(--ink-2);stroke-width:1}
-svg .reading{stroke:var(--accent);stroke-width:2}
+svg .reading{fill:var(--accent)}
 svg .cumulative-narration{fill:none;stroke:var(--ink);stroke-width:2}svg .cumulative-narration.estimated{stroke-dasharray:4 3}svg .cumulative-reading{fill:none;stroke:var(--accent);stroke-width:2}
 svg .bg{fill:var(--ink-2)}svg .bg.activity,svg .bg.check{fill:var(--accent)}svg .bg.l1{opacity:.35}svg .bg.l2{opacity:.55}svg .bg.l3{opacity:.78}svg .bg.l4{opacity:1}svg .bg.activity,svg .bg.check{opacity:1}
 .key.bg-key-1{background:var(--ink-2);opacity:.35}.key.bg-key-2{background:var(--ink-2);opacity:.55}.key.bg-key-3{background:var(--ink-2);opacity:.78}.key.bg-key-4{background:var(--ink-2)}
@@ -199,7 +199,7 @@ svg .bg{fill:var(--ink-2)}svg .bg.activity,svg .bg.check{fill:var(--accent)}svg 
 .key{display:inline-block;width:11px;height:11px;margin-right:.4rem;vertical-align:-1px;border-radius:2px}
 .key.activity{border:2px solid var(--accent)}.key.check{background:var(--accent)}
 .key.narration{background:var(--ink-2)}.key.narration-estimated{border:1px solid var(--ink-2);background:color-mix(in srgb,var(--ink-2) 28%,transparent)}
-.key.reading{height:2px;background:var(--accent);vertical-align:3px;border-radius:0}
+.key.reading{background:var(--accent)}
 .key.cumulative-narration{height:2px;background:var(--ink);vertical-align:3px;border-radius:0}.key.cumulative-reading{height:2px;background:var(--accent);vertical-align:3px;border-radius:0}
 .interpretation{max-width:46rem;padding-left:1.1rem;font-size:.9rem}.interpretation li{margin:.4rem 0}.interpretation .file{display:inline;margin-left:.35rem}
 .generated-summary{margin:0;padding:var(--space-3) 1.25rem;border-left:3px solid var(--axis);background:color-mix(in srgb,var(--plane) 60%,transparent);border-radius:0 8px 8px 0;max-width:50rem}
