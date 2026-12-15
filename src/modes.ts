@@ -183,7 +183,7 @@ export function lessonVariants(lessons: number[], render: (lesson: number | null
 }
 
 export function legend(items: Array<[string, string]>, extra = ""): string {
-	return `<p class="legend">${items.map(([key, label]) => `<span class="legend-item"><span class="key ${esc(key)}"></span>${label}</span>`).join("")}${extra}</p>`;
+	return `<p class="legend">${items.map(([key, label]) => `<span class="legend-item"><span class="key ${esc(key)}"></span><span>${label}</span></span>`).join("")}${extra}</p>`;
 }
 
 export const MODES_ALL = segmented("mode-all", "Show every view as", [

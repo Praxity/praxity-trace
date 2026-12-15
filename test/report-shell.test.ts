@@ -236,7 +236,7 @@ test("heading rows keep title, question and controls as direct siblings, with th
 
 test("legend items keep symbol and label together", async () => {
 	const { legend } = await import("../src/modes.ts");
-	assert.equal(legend([["t-check", "Knowledge check"]]), '<p class="legend"><span class="legend-item"><span class="key t-check"></span>Knowledge check</span></p>');
+	assert.equal(legend([["t-check", "Knowledge check"]]), '<p class="legend"><span class="legend-item"><span class="key t-check"></span><span>Knowledge check</span></span></p>');
 });
 
 test("an open question counts as an activity, not a knowledge check", async () => {

@@ -140,13 +140,25 @@ test("narrow contents grid keeps labels and rows still on pointer, focus and tou
 
 test("prerequisite legend wraps instead of widening narrow pages", { timeout: 120_000 }, (context) => withBrowser(context, async (browser, directory) => {
 	const url = await modelReport(directory);
-	for (const width of [620, 640, 700]) {
+	for (const width of [620, 640, 700, 1280]) {
 		const page = await browser.newPage({ viewport: { width, height: 900 } });
 		await page.goto(url);
 		assert.ok(await page.locator(".dep-key.late").first().isVisible(), "The prerequisite legend is on screen");
 		assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}px: the page does not scroll sideways`);
 		const key = await page.$eval(".dep-key.late", (key) => { const item = key.closest(".legend-item")!.getBoundingClientRect(); const box = key.getBoundingClientRect(); return box.top >= item.top - 0.5 && box.bottom <= item.bottom + 0.5 && box.left - item.left < 1; });
 		assert.ok(key, `${width}px: the key stays at the start of its label`);
+		const spaced = await page.$eval(".dep-key.late", (key) => {
+			const link = key.closest(".legend-item")!.querySelector("a")!;
+			const before = link.previousSibling!;
+			const range = document.createRange();
+			range.setStart(before, before.textContent!.trimEnd().length - 1);
+			range.setEnd(before, before.textContent!.trimEnd().length);
+			const word = [...range.getClientRects()].at(-1)!;
+			const target = link.getClientRects()[0]!;
+			const sameLine = word.top < target.bottom && target.top < word.bottom;
+			return sameLine ? target.left - word.right >= 2 : target.top > word.top && target.left < word.left;
+		});
+		assert.ok(spaced, `${width}px: a space separates "see" from the coverage link`);
 		await page.close();
 	}
 }));
