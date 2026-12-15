@@ -34,10 +34,11 @@ function statusOf(check: AlignmentView["checks"][number], lessonOf: (ref: string
 }
 
 function sharedOpening(texts: string[]): number {
+	if (texts.length < 2) return 0;
 	const words = texts.map((text) => text.split(" "));
 	let shared = 0;
 	while (words.every((list) => list.length > shared + 1 && list[shared] === words[0]?.[shared])) shared += 1;
-	return texts.length > 1 && shared >= 3 ? shared : 0;
+	return shared >= 3 ? shared : 0;
 }
 
 export function flowView(view: Omit<AlignmentView, "objectiveGroups"> & { objectiveGroups?: AlignmentView["objectiveGroups"] }): FlowView {

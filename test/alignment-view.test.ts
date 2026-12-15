@@ -154,6 +154,15 @@ test("activities end in the flow evidence column", () => {
 	assert.match(html, /min-width:960px/);
 });
 
+test("the flow of a review with no objectives stays empty", () => {
+	const empty = { model: "test", objectives: [], activities: [], checks: [], surveys: 0, blocks: 0, lessons: [], overlaps: [], interpretation: [], places: {} };
+	const view = flowView(empty);
+	assert.deepEqual(view, { objectives: [], evidence: [], pairs: [] });
+	assert.match(renderFlow(view), /0 objective groups/);
+	const one = flowView({ ...empty, objectives: [objectives[0]!], places: {} });
+	assert.equal(one.objectives[0]?.label, "O1 · Objective O1");
+});
+
 test("an objective the verb list cannot place takes the generated level, marked as generated", async () => {
 	const { readFileSync } = await import("node:fs");
 	const { parseCourse } = await import("../src/inspect.ts");
