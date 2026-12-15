@@ -149,7 +149,8 @@ test("activities end in the flow evidence column", () => {
 	const html = renderFlow(view);
 	assert.deepEqual(view.pairs.map((pair) => pair.status), ["untaught", "practised"]);
 	assert.doesNotMatch(html, /Activities →/);
-	assert.equal((html.match(/class="flow-instruction"/g) ?? []).length, 1);
+	assert.equal((html.match(/Knowledge checks → /g) ?? []).length, 1);
+	assert.equal((html.match(/data-node="s"/g) ?? []).length, 1);
 	assert.match(html, /min-width:960px/);
 });
 
