@@ -52,6 +52,10 @@ The comment composer sits where the tooltip would; hovering marks behind it must
 
 Keep focus listeners off SVG chart marks. Chromium's [`SVGGraphicsElement::SupportsFocus`](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/third_party/blink/renderer/core/svg/svg_graphics_element.h) makes a rendered graphics element focusable when `HasFocusEventListeners()` is true. [`SVGElement::HasFocusEventListeners`](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/third_party/blink/renderer/core/svg/svg_element.cc) checks focusin, focusout, focus and blur listeners. Marks retain pointer previews; Table mode supplies keyboard access to the same details, without adding chart marks to focus navigation. The existing "Chart Tab order and focus contrast" subtest in `test/report-accessibility.test.ts` checks Trace's resulting keyboard order. Focus moved by script after a click must not pop a tooltip.
 
+### `src/report.ts`: `STYLE` (contents rail)
+
+Above 800 px the contents rail opens into a panel on hover or focus. Each row keeps its height and right edge whether the panel is open or closed, and labels stay on one line, so opening the panel never moves the row under the pointer and a click lands on the row the pointer entered. At 800 px and narrower the contents are a grid at the report's text size that doesn't change on hover, focus or tap.
+
 ### `src/report.ts`: `sizeTables`
 
 A table stacked for a narrow screen keeps its full height in the page; the cue claims a scroll region only where the region really scrolls.
