@@ -206,18 +206,19 @@ svg .bg{fill:var(--ink-2)}svg .bg.activity,svg .bg.check{fill:var(--accent)}svg 
 .report-content .generated-summary>.interpretation{margin:var(--space-2) 0 0}
 /* Contents rail */
 .views{position:fixed;z-index:14;right:max(.75rem,calc((100vw - 78rem)/2 + .75rem));top:5rem;width:2.25rem}
-.views ul{position:absolute;right:0;top:0;display:grid;gap:0;list-style:none;padding:.25rem 0;margin:0;max-height:calc(100vh - 6rem);overflow:auto;width:2.25rem}
+.views ul{position:absolute;right:0;top:0;display:grid;gap:0;list-style:none;padding:.25rem 0;margin:0;max-height:calc(100vh - 6rem);overflow:auto;width:2.25rem;border:1px solid transparent;border-radius:10px}
 .views li{margin:0}
-.views a{display:flex;justify-content:flex-end;align-items:center;gap:.6rem;min-height:24px;padding:0 .3rem;color:var(--ink);text-decoration:none;white-space:nowrap;border-radius:4px}
+.views a{display:flex;justify-content:flex-end;align-items:center;gap:.6rem;height:24px;padding:0 .3rem;color:var(--ink);text-decoration:none;white-space:nowrap;border-radius:4px}
 .views a::after{content:"";display:block;flex:none;width:1.1rem;height:2px;border-radius:1px;background:var(--rail)}
 .views a.sub::after{width:.55rem;opacity:.7}
 .views a[aria-current]::after{width:1.6rem;height:2px;background:var(--ink)}
 .views a.sub[aria-current]::after{width:1.1rem}
-.toc-label{display:none;min-width:0}
-.views:hover ul,.views:focus-within ul{width:min(19rem,calc(100vw - 2rem));padding:.5rem;background:var(--surface);border:1px solid var(--axis);border-radius:10px;box-shadow:0 10px 30px rgb(0 0 0 / .12)}
-.views:hover .toc-label,.views:focus-within .toc-label{display:block;font-size:.85rem}
+.toc-label{display:none;flex:1;min-width:0;font-size:.85rem;overflow:hidden;text-overflow:ellipsis}
+@media not all and (max-width:50rem){
+.views:hover ul,.views:focus-within ul{width:min(19rem,calc(100vw - 2rem));padding-left:.5rem;background:var(--surface);border-color:var(--axis);box-shadow:0 10px 30px rgb(0 0 0 / .12)}
+.views:hover .toc-label,.views:focus-within .toc-label{display:block}
 .views:hover a.sub .toc-label,.views:focus-within a.sub .toc-label{color:var(--ink-2);padding-left:.75rem}
-.views:hover a,.views:focus-within a{justify-content:space-between;white-space:normal;padding:.15rem .4rem}
+}
 .views a:hover,.views a:focus-visible{background:var(--plane);outline:none}
 .views a:focus-visible{box-shadow:inset 0 0 0 2px var(--accent)}
 [data-page]:focus-visible,[title]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -236,7 +237,7 @@ svg .bg{fill:var(--ink-2)}svg .bg.activity,svg .bg.check{fill:var(--accent)}svg 
 .tip-preview h4{margin:.35rem 0 0;font-size:inherit;font-weight:600;color:var(--ink)}.tip-preview h4:first-child,.tip-preview p:first-child{margin-top:0}
 .tip-preview p{margin:.3rem 0 0}.tip-preview ul{margin:.25rem 0 0;padding-left:1.1rem}.tip-preview li{margin:.1rem 0}
 svg .crosshair{stroke:var(--ink-2);stroke-width:1;opacity:0;pointer-events:none}svg .crosshair-dot{opacity:0;pointer-events:none;stroke:var(--surface);stroke-width:1.5}svg g:hover>.crosshair,svg g:hover>.crosshair-dot{opacity:1}svg .crosshair-dot.narration{fill:var(--ink)}svg .crosshair-dot.reading{fill:var(--accent)}
-@media(max-width:50rem){.report-content{padding:0 1rem 3rem}.topbar{padding:0 1rem}.topbar-title .course{display:none}.views{position:static;width:auto;margin:1rem 0}.views ul,.views:hover ul,.views:focus-within ul{position:static;width:auto;max-height:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.25rem .75rem;padding:0;border:0;border-radius:0;box-shadow:none;background:none;overflow:visible}.views a{min-height:2rem;padding:.2rem;white-space:normal;justify-content:flex-start}.views li:has(a.sub){display:none}.views a::after{display:none}.toc-label{display:block}}
+@media(max-width:50rem){.report-content{padding:0 1rem 3rem}.topbar{padding:0 1rem}.topbar-title .course{display:none}.views{position:static;width:auto;margin:1rem 0}.views ul{position:static;width:auto;max-height:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.25rem .75rem;padding:0;border:0;border-radius:0;overflow:visible}.views a{height:auto;min-height:2rem;padding:.2rem;white-space:normal;justify-content:flex-start}.views li:has(a.sub){display:none}.views a::after{display:none}.toc-label{display:block;font-size:inherit;overflow:visible}}
 @media(max-width:34rem){.topbar-title .product{display:none}}
 footer{margin-top:4rem;padding-top:1rem;border-top:1px solid var(--grid);color:var(--muted);font-size:.8rem}
 footer a{color:inherit}
