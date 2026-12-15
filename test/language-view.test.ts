@@ -374,7 +374,7 @@ test("Lantern Marsh transcript rows appear in every language table and in the se
 	]);
 	assert.doesNotMatch(chart, /<circle class="sentence transcript"/);
 	assert.match(lessonFour[2]!, /<title>Median 5 words<\/title>/);
-	assert.match(rendered, /<span class="key sentence-transcript"><\/span>Transcript<\/span>/);
+	assert.match(rendered, /<span class="key sentence-transcript"><\/span><span>Transcript<\/span><\/span>/);
 	assert.match(LANGUAGE_STYLE, /svg \.sentence\.transcript\{fill:var\(--ink\)\}/);
 	assert.match(LANGUAGE_STYLE, /\.key\.sentence-transcript\{background:var\(--ink\);width:7px;height:7px\}/);
 	assert.doesNotMatch(LANGUAGE_STYLE.split("\n").flatMap((line) => line.split("}")).filter((rule) => rule.includes("transcript")).join("}"), /--look|--accent/);
@@ -454,7 +454,7 @@ test("nonblank transcript text without a sentence still adds an empty transcript
 	const chart = rendered.split('aria-label="Sentence lengths by lesson"')[1]!.split("</svg>")[0]!;
 	assert.match(chart, /height="568"/);
 	assert.doesNotMatch(chart, /<rect class="sentence/);
-	assert.match(rendered, /<span class="key sentence-transcript"><\/span>Transcript<\/span>/);
+	assert.match(rendered, /<span class="key sentence-transcript"><\/span><span>Transcript<\/span><\/span>/);
 });
 
 test("HTML transcript paragraphs end sentences without punctuation", () => {

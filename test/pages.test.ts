@@ -72,8 +72,8 @@ test("Pages shows every count in Table mode and a scaled lane per count in Chart
 	assert.match(chart, /<rect class="t-unchecked" data-page="1\.4"[^>]*><title>Items with a cue to the key\nNot checked: Item cues left out/);
 	assert.match(chart, /<circle class="t-zero" data-page="1\.3"[^>]*><title>Items with option wording to review\nItems with option wording to review: 0<\/title>/);
 	assert.doesNotMatch(chart, /<circle class="t-zero" data-page="1\.1"/);
-	assert.match(chart, /class="key t-zero"[^>]*><\/span>Checked, none found/);
-	assert.match(chart, /class="key t-unchecked"[^>]*><\/span>Not checked/);
+	assert.match(chart, /class="key t-zero"[^>]*><\/span><span>Checked, none found<\/span><\/span>/);
+	assert.match(chart, /class="key t-unchecked"[^>]*><\/span><span>Not checked<\/span><\/span>/);
 });
 
 test("in a course not in English, Pages says which wording counts it couldn't check and that only duplicate options were checked", () => {
