@@ -97,3 +97,20 @@ for (const partial of [false, true]) test(`alignment flow keeps labels clear of 
 		assert.equal(await lit(), 0, "Escape clears the highlight");
 	} finally { await browser.close(); }
 });
+
+test("alignment flow without checks draws no instruction column", { timeout: 60_000 }, async (context) => {
+	if (!existsSync(chromium.executablePath())) {
+		if (process.env.TRACE_SKIP_BROWSER === "1") { context.skip("Chromium executable missing; explicit TRACE_SKIP_BROWSER=1"); return; }
+		assert.fail("Playwright Chromium is missing. Run pnpm exec playwright install chromium.");
+	}
+	const input = view(true);
+	const html = renderFlow(flowView({ ...input, activities: input.activities.filter((activity) => activity.purpose !== "knowledge"), checks: [] }));
+	const browser = await chromium.launch({ headless: true });
+	try {
+		const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+		await page.setContent(`<!DOCTYPE html><html lang="en"><head><style>svg text{font:12px system-ui,sans-serif}${FLOW_STYLE}</style></head><body>${html}</body></html>`);
+		const { width, texts } = await page.locator("svg.flow-chart").evaluate((svg) => ({ width: (svg as SVGSVGElement).viewBox.baseVal.width, texts: [...svg.querySelectorAll("text")].map((text) => ({ text: text.firstChild!.textContent, right: text.getBBox().x + text.getBBox().width })) }));
+		assert.ok(!texts.some((text) => text.text === "Instruction"), "No Instruction heading without checks");
+		for (const text of texts) assert.ok(text.right <= width, `"${text.text}" fits inside the chart`);
+	} finally { await browser.close(); }
+});

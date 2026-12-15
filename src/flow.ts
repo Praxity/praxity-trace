@@ -131,7 +131,7 @@ export function renderFlow(view: FlowView, objectiveLessons: Record<string, numb
 	const x1 = x0 + NODE + 370;
 	const x1out = x1 + NODE + PAD + widest(view.evidence.map(evidenceLabel)) + PAD;
 	const x2 = x1out + NODE + 330;
-	const width = Math.ceil(x2 + NODE + PAD + widest(statuses.map(statusLabel)) + PAD);
+	const width = Math.ceil(statuses.length ? x2 + NODE + PAD + widest(statuses.map(statusLabel)) + PAD : x1out);
 	const left = stack(view.objectives.map((o) => o.id), (id) => count((p) => p.objective === id), top, (id) => topLevel.has(id));
 	const middle = stack(view.evidence, (key) => count((p) => p.evidence === key), top);
 	const right = stack(statuses, (status) => count((p) => p.status === status), top);
@@ -211,7 +211,7 @@ export function renderFlow(view: FlowView, objectiveLessons: Record<string, numb
 		chart: `${keys.length ? legend(keys) : ""}
 <div class="scroll" tabindex="0" role="region" aria-label="Constructive alignment flow">
 	<svg class="flow-chart" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" style="min-width:960px;max-width:100%;height:auto" role="img" aria-label="Constructive alignment flow: ${view.objectives.length} objective groups, ${view.evidence.length} evidence groups, ${statuses.length} instruction timings. Table mode lists the linked items.">
-<text class="page-label" x="${x0 + NODE}" y="14" text-anchor="end">Objective groups</text><text class="page-label" x="${x1}" y="14">Evidence</text><text class="page-label" x="${x2}" y="14">Instruction</text>
+<text class="page-label" x="${x0 + NODE}" y="14" text-anchor="end">Objective groups</text><text class="page-label" x="${x1}" y="14">Evidence</text>${statuses.length ? `<text class="page-label" x="${x2}" y="14">Instruction</text>` : ""}
 ${firstBands}${secondBands}
 ${objectiveNodes}${evidenceNodes}${statusNodes}
 	</svg></div>`,
