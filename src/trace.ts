@@ -413,7 +413,7 @@ export function renderTrace(view: TraceView, pages: PageRecord[], partial = fals
 	const emptyNote = missing.length ? `<p class="rule">This report has ${missing.join(" and ")}, so Pages shows no ${absent.join(" or ")}. Your AI assistant can run ${missing.length > 1 ? "these reviews" : "this review"} with Trace.</p>` : "";
 	const unknown = pages.some((page) => "unknown" in page.blocks);
 	const coverage = partial ? `<p class="rule">Words, blocks and times count only the text Trace could read (see <a href="#coverage">coverage note</a>).${unknown ? " Activity or check counts responses whose right answer Trace couldn't find." : ""}</p>` : "";
-	const wordingRoute = language?.pages ? `<p class="rule" id="view-page-review">In Table mode, open a count of long sentences, possible passive patterns or rare words to see the sentences or words behind it.</p>` : "";
+	const wordingRoute = language?.pages ? `<p class="rule">In Table mode, open a count of long sentences, possible passive patterns or rare words to see the sentences or words behind it.</p>` : "";
 	const transcribed = language?.lessons.some((lesson) => lesson.channels.transcript);
 	const english = pages.some((page) => page.limits?.passive !== PAGE_LIMITS.englishOnly || (page.itemsChecked && !page.limits?.cueToKey)) ? `<p class="rule">Possible passive patterns, rare words without a tooltip, and English item-cue counts use the course locale only (Studio defaults an omitted locale to en). Totals and flags on any non-English lessons, questions, options or unmarked passages are not reliable.</p>` : "";
 	return `<section aria-labelledby="trace">

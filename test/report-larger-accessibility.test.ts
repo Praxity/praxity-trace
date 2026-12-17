@@ -268,7 +268,9 @@ test("larger report keeps visual tables decorative and disclosures reachable", {
 			await page.goto("about:blank");
 			await page.goto(`${base}#view-page-review`);
 			await settle();
-			assert.equal(await inView("#view-page-review"), true, "An old view link must show the wording counts' note in Pages");
+			assert.equal(await page.evaluate(() => location.hash), "#view-trace");
+			assert.equal(await inView("#trace"), true, "An old view link must show the Pages heading");
+			assert.equal(await inView('#view-trace .seg-mode'), true, "An old view link must show the Chart and Table control in Pages");
 			const [lesson, number] = key.split(".").map(Number);
 			const meta = JSON.parse(await page.locator("#report-meta").textContent() ?? "{}");
 			const at = "2026-12-01T00:00:00Z";

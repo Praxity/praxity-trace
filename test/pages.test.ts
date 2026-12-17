@@ -131,11 +131,12 @@ test("Pages opens each wording count above zero to list its sentences or words, 
 	assert.equal(cell("1.1", "Long sentences")[1], "0");
 	assert.equal(cell("1.5", "Long sentences")[1], "Not checked: source page");
 	assert.equal(cell("1.3", "Long sentences")[1], "0");
-	assert.match(view, /<p class="rule" id="view-page-review">In Table mode, open a count of long sentences, possible passive patterns or rare words to see the sentences or words behind it\.<\/p>/);
+	assert.match(view, /<p class="rule">In Table mode, open a count of long sentences, possible passive patterns or rare words to see the sentences or words behind it\.<\/p>/);
 	assert.match(view, /3\.9\.q1 is the first question sentence on page 3\.9/);
 	assert.match(view, /OneStop eye-movements corpus/);
 	assert.match(view, /<dt>A page with several wording counts at once<\/dt>/);
-	assert.match(html, /<a href="#view-page-review">Wording counts in Pages<\/a>/);
+	assert.match(html, /<a href="#view-trace">Wording counts in Pages<\/a>/);
+	assert.doesNotMatch(html, /id="view-page-review"/);
 	assert.doesNotMatch(visible.slice(visible.indexOf('aria-labelledby="sentences"')), /Sentences to review/);
 	assert.match(html, /The wording counts in Pages are the exception: they also count question and option text\./);
 });

@@ -117,7 +117,7 @@ export function parseRecommendations(json: string, course: Course, report: Repor
 export function renderRecommendations(view: RecommendationsView, titles: Map<string, string>): string {
 	const items = view.items
 		.map((item) => {
-			const links = item.views.map((id) => `<a href="#view-${id}">${titles.get(id) ?? id}</a>`).join(", ");
+			const links = item.views.map((id) => `<a href="#view-${id === "page-review" ? "trace" : id}">${titles.get(id) ?? id}</a>`).join(", ");
 			const pages = item.refs.length ? `; pages ${wheres(view.places, item.refs)}` : "";
 			return `<li><strong>${esc(item.focus)}</strong><p>${esc(item.why)}</p><p class="file">See ${links}${pages}</p></li>`;
 		})

@@ -292,7 +292,6 @@ test("the section list names every view once, and the report draws exactly the v
 	assert.equal(new Set(listed).size, listed.length);
 	const drawn = [...html.matchAll(/<div class="view" id="view-([a-z-]+)"/g)].map((match) => match[1]);
 	assert.deepEqual(drawn, presentViews(report).filter((id) => id !== "page-review"));
-	assert.equal(html.split('id="view-page-review"').length - 1, presentViews(report).includes("page-review") ? 1 : 0, "Pages keeps the anchor that recommendations link to as page-review");
 });
 
 test("Pages rows name their lessons, so the lesson filter can hide them", () => {
