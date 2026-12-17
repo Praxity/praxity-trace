@@ -292,5 +292,42 @@ test("larger report keeps visual tables decorative and disclosures reachable", {
 				assert.equal(await summary.evaluate(element => (element.parentElement as HTMLDetailsElement).open), false, `${key} closes a wording count`);
 			}
 		});
+		await context.test("a wording count opened near the table's right edge scrolls sideways into view beside the pinned page column, without moving the page or focus", async () => {
+			const settle = () => page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+			const summary = page.locator('#view-trace tr[id="pages-3.2"] details.wording > summary').first();
+			const open = async (width: number, how: "mouse" | "keyboard") => {
+				await page.setViewportSize({ width, height: 810 });
+				await page.evaluate(() => localStorage.clear());
+				await page.reload();
+				if (width > 600) await page.locator('#view-trace .seg-mode input[value="table"]').check();
+				await summary.scrollIntoViewIfNeeded();
+				await page.evaluate(() => window.addEventListener("toggle", () => { document.body.dataset.toggledAt = String(scrollY); }, { capture: true, once: true }));
+				if (how === "mouse") await summary.click();
+				else { await summary.focus(); await page.keyboard.press("Enter"); }
+				await settle();
+				return summary.evaluate(element => {
+					const wrap = element.closest(".table-wrap")!;
+					const box = wrap.getBoundingClientRect();
+					const pinned = element.closest("tr")!.querySelector("th[scope=row]")!.getBoundingClientRect().right;
+					const fade = parseFloat(getComputedStyle(wrap.parentElement!, "::after").width) || 0;
+					const shown = [element, element.parentElement!.querySelector(".review")!].map(part => part.getBoundingClientRect());
+					return {
+						open: (element.parentElement as HTMLDetailsElement).open,
+						inView: shown.every(rect => rect.width > 0 && rect.left >= pinned - 0.5 && rect.right <= box.left + wrap.clientWidth - fade + 0.5),
+						scrolled: wrap.scrollWidth > wrap.clientWidth,
+						pageMoved: scrollY - Number(document.body.dataset.toggledAt),
+						focused: document.activeElement === element,
+						pageWidth: document.documentElement.scrollWidth,
+					};
+				});
+			};
+			for (const width of [1440, 1024, 620]) for (const how of ["mouse", "keyboard"] as const) {
+				const result = await open(width, how);
+				assert.equal(result.scrolled, true, `At ${width}px the Pages table must scroll sideways for this check`);
+				assert.deepEqual({ open: result.open, inView: result.inView, pageMoved: result.pageMoved, focused: result.focused }, { open: true, inView: true, pageMoved: 0, focused: true }, `At ${width}px, opening by ${how} must show the count and its sentences between the page column and the right fade`);
+			}
+			const narrow = await open(320, "mouse");
+			assert.deepEqual({ open: narrow.open, scrolled: narrow.scrolled, pageWidth: narrow.pageWidth }, { open: true, scrolled: false, pageWidth: 320 }, "At 320px the stacked table opens a count without sideways scrolling");
+		});
 	} finally { await browser.close(); }
 });

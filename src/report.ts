@@ -414,6 +414,18 @@ function currentSection() {
 document.addEventListener('scroll', currentSection, { passive: true });
 window.addEventListener('resize', currentSection);
 currentSection();
+document.addEventListener('toggle', event => {
+  const details = event.target as HTMLElement;
+  const wrap = details.closest<HTMLElement>('.table-wrap');
+  if (!details.matches('details.wording[open]') || !wrap || wrap.scrollWidth <= wrap.clientWidth) return;
+  const pad = 2.5 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const box = wrap.getBoundingClientRect();
+  const start = (details.closest('tr')?.querySelector('th[scope=row]')?.getBoundingClientRect().right ?? box.left) + pad;
+  const end = box.left + wrap.clientWidth - pad;
+  details.style.setProperty('--fit', `${end - start}px`);
+  const rect = details.getBoundingClientRect();
+  wrap.scrollLeft += rect.right > end ? Math.min(rect.right - end, rect.left - start) : Math.min(0, rect.left - start);
+}, true);
 function sizeTables() {
   document.querySelectorAll<HTMLElement>('.table-wrap').forEach(wrap => {
     wrap.classList.remove('long-table');
