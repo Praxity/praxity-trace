@@ -245,5 +245,47 @@ test("larger report keeps visual tables decorative and disclosures reachable", {
 			assert.equal(await page.locator('#view-trace .seg-mode input[value="table"]').isChecked(), true);
 			assert.equal(await inView(row), true, "Opening the report at a page link must show the row");
 		});
+		await context.test("old Sentences to review by page links and comments lead to the page's wording counts in Pages, which open from the keyboard", async () => {
+			const inView = (selector: string) => page.locator(selector).evaluate(element => { const rect = element.getBoundingClientRect(); return rect.height > 0 && rect.top >= 0 && rect.bottom <= window.innerHeight; });
+			const settle = () => page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+			const base = page.url().split("#")[0]!;
+			const wording = page.locator("#view-trace .mode-table details.wording").first();
+			const key = await wording.evaluate(element => element.closest("tr")!.id.slice("pages-".length));
+			const sentence = await wording.locator("li[data-sentence]").first().getAttribute("data-sentence");
+			assert.ok(sentence, "Fixture must have a wording count that lists sentences");
+			await page.evaluate(() => localStorage.clear());
+			await page.goto("about:blank");
+			await page.goto(`${base}#page-review-${key}`);
+			await settle();
+			assert.equal(await page.evaluate(() => location.hash), `#pages-${key}`);
+			assert.equal(await page.locator('#view-trace .seg-mode input[value="table"]').isChecked(), true);
+			assert.equal(await inView(`[id="pages-${key}"]`), true, "An old page link must show the page's row in Pages");
+			await page.goto("about:blank");
+			await page.goto(`${base}#view-page-review`);
+			await settle();
+			assert.equal(await inView("#view-page-review"), true, "An old view link must show the wording counts' note in Pages");
+			const [lesson, number] = key.split(".").map(Number);
+			const meta = JSON.parse(await page.locator("#report-meta").textContent() ?? "{}");
+			const at = "2026-12-01T00:00:00Z";
+			await page.evaluate(([storage, file]) => localStorage.setItem(storage!, file!), [`praxity-trace-comments:${meta.courseHash}`, JSON.stringify({ schema: "praxity-trace-comments/0", course: meta.course, courseHash: meta.courseHash, comments: [{ id: "legacy", created: at, updated: at, view: "sentences", heading: "Sentences to review by page", target: { label: null, page: { lesson, page: number }, objectives: null, sentence, row: null }, source: null, quote: null, note: "Shorten this." }] })]);
+			await page.goto("about:blank");
+			await page.goto(base);
+			await page.locator("#comments-open").click();
+			await page.getByRole("button", { name: "Go to the comment on Sentences › Sentences to review by page" }).click();
+			await settle();
+			assert.equal(await page.evaluate(key => (() => { const active = document.activeElement; return Boolean(active?.closest("#view-trace") && (active.closest(`[id="pages-${key}"]`) || active.closest<HTMLElement | SVGElement>("[data-page]")?.dataset.page === key)); })(), key), true, "An old comment must lead to its page in Pages");
+			await page.evaluate(() => localStorage.clear());
+			await page.reload();
+			await page.locator('#view-trace .seg-mode input[value="table"]').check();
+			const summary = page.locator(`[id="pages-${key}"] details.wording > summary`).first();
+			await summary.focus();
+			for (const key of ["Enter", "Space"]) {
+				await page.keyboard.press(key);
+				assert.equal(await summary.evaluate(element => (element.parentElement as HTMLDetailsElement).open), true, `${key} opens a wording count`);
+				assert.equal(await summary.locator("xpath=..").locator(".review").isVisible(), true, `${key} shows the sentences or words`);
+				await page.keyboard.press(key);
+				assert.equal(await summary.evaluate(element => (element.parentElement as HTMLDetailsElement).open), false, `${key} closes a wording count`);
+			}
+		});
 	} finally { await browser.close(); }
 });

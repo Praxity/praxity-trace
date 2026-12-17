@@ -19,4 +19,4 @@ Designers reviewing a report had no place that showed everything about one page.
 
 ## Consequences
 
-Pages repeats counts that Anatomy, Pace and Sentences to review by page also show. Those views stay whole, because each carries detail Pages does not: running time totals, block lists and the flagged sentences.
+Pages repeats counts that Anatomy and Pace also show. Those views stay whole, because each carries detail Pages does not: running time totals and block lists. Pages now holds the sentences behind its wording counts itself (ADR 0011), so the separate Sentences to review by page view was removed (owner decision, 2026-12-17).

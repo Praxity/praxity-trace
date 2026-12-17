@@ -67,7 +67,6 @@ test("a projection 2 course with unconfirmed English names the blocked banks and
 	const measures = /English-only measures use the course locale only \(Studio defaults an omitted locale to en\)\. Totals, scores and flags on any non-English on-screen text, narration(?:, transcripts)? or unmarked passages are not reliable\./g;
 	assert.equal([...sentences.matchAll(measures)].length, 2, "Text profile by lesson and Sentence structure");
 	assert.equal([...words.matchAll(measures)].length, 1, "Word frequency");
-	assert.ok(sentences.includes("Possible passive patterns and rare words without a tooltip use the course locale only (Studio defaults an omitted locale to en). Totals and flags on any non-English on-screen text, questions, options or unmarked passages are not reliable."));
 	const french = report(context, "test/fixtures/lantern-marsh/inspect.json", (raw) => { raw.course.locale = "fr"; });
 	assert.doesNotMatch(french.html, /use the course locale only/);
 });

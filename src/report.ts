@@ -395,8 +395,12 @@ document.addEventListener('click', event => {
   if (target?.matches('tr')) reveal(target);
 });
 const fromHash = () => {
-  const target = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+  const id = decodeURIComponent(location.hash.slice(1));
+  const moved = document.getElementById(id) ? '' : id === 'view-page-review' ? 'view-trace' : id.startsWith('page-review-') ? 'pages-' + id.slice('page-review-'.length) : '';
+  if (moved) history.replaceState(history.state, '', '#' + moved);
+  const target = id ? document.getElementById(moved || id) : null;
   if (target?.matches('tr')) reveal(target);
+  else if (moved) target?.scrollIntoView();
 };
 window.addEventListener('hashchange', fromHash);
 fromHash();
@@ -538,7 +542,7 @@ export function renderHtml(report: Report): string {
 		{ lesson: index + 1, lessonTitle: lesson.title, number: page.number, title: page.title, lines: page.preview?.lines ?? [], narrated: page.preview?.narrated ?? page.narrationSeconds > 0, checks: page.preview?.checks ?? 0, activities: page.preview?.activities ?? 0, unknownResponses: page.preview?.unknownResponses, partial: page.measurementStatus === "partial" },
 	])));
 	const { html: body, entries } = outline(() => `${SECTIONS.filter((section) => report.tasks || section.views[0]?.id !== "tasks").map((section) => section.render(report)).join("\n")}\n${about(report)}`);
-	const recommendations = report.recommendations ? `${renderRecommendations(report.recommendations, new Map(entries.flatMap((entry) => (entry.view ? [[entry.view, esc(entry.title)] as const] : []))))}\n` : "";
+	const recommendations = report.recommendations ? `${renderRecommendations(report.recommendations, new Map([["page-review", "Wording counts in Pages"], ...entries.flatMap((entry) => (entry.view ? [[entry.view, esc(entry.title)] as const] : []))]))}\n` : "";
 	const html = `<!doctype html>
 <html lang="${esc(report.course.locale)}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">

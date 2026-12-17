@@ -4,9 +4,9 @@ import { duration, LANE_LABEL } from "./anatomy-view.ts";
 import type { ConceptsView } from "./concepts-view.ts";
 import type { Course } from "./inspect.ts";
 import { itemsByPage, type ItemCuesView } from "./item-cues.ts";
-import { lengthReference, type LanguageView } from "./language.ts";
+import { lengthReference, type LanguageView, wordingDetails } from "./language.ts";
 import { esc, pageKey, short, where, type Place } from "./places.ts";
-import { traceGuides } from "./guides.ts";
+import { GUIDES, traceGuides } from "./guides.ts";
 import { legend, lessonVariants, method, viewBlock } from "./modes.ts";
 
 export type Phase = "set" | "hold" | "land";
@@ -318,7 +318,7 @@ function traceSvg(view: TraceView, maxCell = 12): string {
 
 export const traceReviews = (view: TraceView) => ({ groups: view.rows.some((row) => Boolean(row.members?.length)), concepts: view.rows.some((row) => row.group === "Concepts") });
 
-type PageColumn = { head: string; cell: (page: PageRecord, index: number) => string; num?: true };
+type PageColumn = { head: string; cell: (page: PageRecord, index: number) => string; num?: true; sort?: (page: PageRecord) => string };
 
 const count = (value: number | null, reason?: string) => (value === null ? (reason ? `Not checked: ${esc(reason)}` : "") : String(value));
 
@@ -355,7 +355,7 @@ function pageLanes(view: TraceView, pages: PageRecord[]): TraceView {
 
 const cueHead = (pages: PageRecord[]) => (pages.some((page) => page.limits?.cueToKey === PAGE_LIMITS.duplicatesOnly) ? "Items with a cue to the key (duplicate options only)" : "Items with a cue to the key");
 
-function pagesTable(view: TraceView, pages: PageRecord[], partial: boolean): string {
+function pagesTable(view: TraceView, pages: PageRecord[], language?: LanguageView): string {
 	const ids = (items: string[] | undefined) => esc([...new Set(items ?? [])].join(", "));
 	const reviews = traceReviews(view);
 	const lanes = Object.keys(pages[0]?.blocks ?? {}) as Lane[];
@@ -367,9 +367,12 @@ function pagesTable(view: TraceView, pages: PageRecord[], partial: boolean): str
 		{ head: "Words", cell: (page) => String(page.words), num: true },
 		{ head: "Time, estimated (s)", cell: (page) => String(page.seconds), num: true },
 		...lanes.map((name): PageColumn => ({ head: LANE_LABEL[name], cell: (page) => String(page.blocks[name] ?? 0), num: true })),
-		{ head: "Long sentences", cell: (page) => count(page.long, page.limits?.long), num: true },
-		{ head: "Possible passive patterns", cell: (page) => count(page.passive, page.limits?.passive), num: true },
-		{ head: "Rare words without a tooltip", cell: (page) => count(page.rare, page.limits?.rare), num: true },
+		...(([["long", "Long sentences"], ["passive", "Possible passive patterns"], ["rare", "Rare words without a tooltip"]] as const).map(([kind, head]): PageColumn => ({
+			head,
+			cell: (page) => (language && wordingDetails(language, page.lesson, page.page, kind)) || count(page[kind], page.limits?.[kind]),
+			sort: (page) => String(page[kind] ?? ""),
+			num: true,
+		}))),
 		...(pages.some((page) => page.itemsChecked !== null) ? [
 			{ head: "Items checked", cell: (page: PageRecord) => count(page.itemsChecked), num: true as const },
 			{ head: esc(cueHead(pages)), cell: (page: PageRecord) => count(page.cueToKey, page.limits?.cueToKey), num: true as const },
@@ -386,16 +389,15 @@ function pagesTable(view: TraceView, pages: PageRecord[], partial: boolean): str
 	const seeAlso = (page: PageRecord, key: string) => [
 		...(Object.values(page.blocks).some((count) => count > 0) ? [`<a href="#anatomy-${key}">Anatomy</a>`] : []),
 		`<a href="#pace-${key}">Pace</a>`,
-		...(page.passive !== null ? [`<a href="#page-review-${key}">Sentences</a>`] : []),
 	].join(" · ");
 	const rows = pages.map((page, index) => {
 		const key = pageKey(page.lesson, page.page);
-		return `<tr id="pages-${key}" data-lesson="${page.lesson}"><th scope="row" data-sort="${index + 1}"><span data-page="${key}">${key}</span> ${esc(page.title)}<span class="channel">${esc(page.line === null ? page.file : `${page.file}:${page.line}`)}</span><span class="see-also">${seeAlso(page, key)}</span></th>${columns.map((column) => `<td${column.num ? ` class="num"` : ""}>${column.cell(page, index)}</td>`).join("")}</tr>`;
+		return `<tr id="pages-${key}" data-lesson="${page.lesson}"><th scope="row" data-sort="${index + 1}"><span data-page="${key}">${key}</span> ${esc(page.title)}<span class="channel">${esc(page.line === null ? page.file : `${page.file}:${page.line}`)}</span><span class="see-also">${seeAlso(page, key)}</span></th>${columns.map((column) => `<td${column.num ? ` class="num"` : ""}${column.sort ? ` data-sort="${column.sort(page)}"` : ""}>${column.cell(page, index)}</td>`).join("")}</tr>`;
 	}).join("");
 	return `<div class="table-wrap" tabindex="0" role="region" aria-label="Every page"><table class="blocks trace-table pages-table"><caption class="sr">Every page</caption><thead><tr><th scope="col">Page</th>${columns.map((column) => `<th scope="col"${column.num ? ` class="num"` : ""}>${column.head}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
-export function renderTrace(view: TraceView, pages: PageRecord[], partial = false): string {
+export function renderTrace(view: TraceView, pages: PageRecord[], partial = false, language?: LanguageView): string {
 	const cell = (text: string) => `<td>${esc(text)}</td>`;
 	const groups = view.rows.filter((row) => row.members?.length);
 	const objectiveTable = groups.length ? `<p class="chart-title">Objective groups</p><div class="table-wrap" tabindex="0" role="region" aria-label="Objective groups"><table class="blocks trace-table objective-groups"><caption class="sr">Objective groups</caption><thead><tr><th scope="col">Objective</th><th scope="col">Group</th><th scope="col">Stated at</th><th scope="col">Builds toward</th><th scope="col">What the group shares</th></tr></thead><tbody>${groups.flatMap((row) => row.members!.map((member, index) => `<tr data-lesson="${member.place?.lesson ?? ""}"${index === 0 ? ' class="group-start"' : ""}><th scope="row"><span class="group-member"><span class="oid">${esc(member.id)}</span><span>${esc(member.text)}</span></span></th>${cell(row.members!.map((item) => item.id).join(", "))}<td>${where(member.place ? { [member.ref]: member.place } : {}, member.ref)}</td>${cell(member.parent ? `${member.parent.id} · ${member.parent.text}` : "")}${cell(row.shared?.join(" ") ?? "")}</tr>`)).join("")}</tbody></table></div>` : "";
@@ -411,9 +413,11 @@ export function renderTrace(view: TraceView, pages: PageRecord[], partial = fals
 	const emptyNote = missing.length ? `<p class="rule">This report has ${missing.join(" and ")}, so Pages shows no ${absent.join(" or ")}. Your AI assistant can run ${missing.length > 1 ? "these reviews" : "this review"} with Trace.</p>` : "";
 	const unknown = pages.some((page) => "unknown" in page.blocks);
 	const coverage = partial ? `<p class="rule">Words, blocks and times count only the text Trace could read (see <a href="#coverage">coverage note</a>).${unknown ? " Activity or check counts responses whose right answer Trace couldn't find." : ""}</p>` : "";
+	const wordingRoute = language?.pages ? `<p class="rule" id="view-page-review">In Table mode, open a count of long sentences, possible passive patterns or rare words to see the sentences or words behind it.</p>` : "";
+	const transcribed = language?.lessons.some((lesson) => lesson.channels.transcript);
 	const english = pages.some((page) => page.limits?.passive !== PAGE_LIMITS.englishOnly || (page.itemsChecked && !page.limits?.cueToKey)) ? `<p class="rule">Possible passive patterns, rare words without a tooltip, and English item-cue counts use the course locale only (Studio defaults an omitted locale to en). Totals and flags on any non-English lessons, questions, options or unmarked passages are not reliable.</p>` : "";
 	return `<section aria-labelledby="trace">
-${viewBlock({ readings: traceGuides(reviews), id: "trace", level: 2, headingId: "trace", title: "Pages", question: groups.length ? "What is on each page, and where is each objective stated, taught, practised and checked?" : "What is on each page?", lead: `${coverage}${english}${emptyNote}${method(`<p class="rule">Each column in Chart mode, and each row in Table mode, is one page. The lanes are:</p><ul class="rule"><li>Course: each page's role. Introduction marks each lesson's first page and pages that state objectives or orient learners. Review and summary marks review, reflection and summary pages. Practice marks pages with a knowledge check or activity.</li><li>Length: on-screen words, and the estimated time, the longer of reading time at ${READING_WPM} words a minute and narration time, as in <a href="#view-pace">Pace</a>.</li><li>Blocks: blocks by what learners do, as in <a href="#view-anatomy">Anatomy</a>.</li><li>Wording: the three counts from Sentences to review by page. Long sentences and possible passive patterns include question and option text. A rare word counts only on the page where it first appears on screen, so later pages that use it again show no count for it. Source pages are not counted.</li><li>Choice questions: the items Item cues checked, the items with at least one of the five patterns that can point to the key, and the items with either option-wording pattern.</li></ul><p class="rule">Each bar is scaled to the highest page in its lane, which the lane label gives. A dashed box marks a page where the rule couldn't run, and a small dot marks a page whose choice questions were checked with none found. An empty cell or blank column means the count doesn't apply, such as item counts on a page with no choice question.</p><p class="rule">Objective rows come from the alignment review. A model groups the objectives and links each group to the instruction, activities and checks that serve it, so groups and links are interpretations.</p><ul class="rule"><li>Each objective group has one row. An indented group builds toward the group above it.</li><li>A page shows one mark per objective group. When the page has several, the chart shows the first of: knowledge check, activity, instruction, objective stated.</li><li>The table lists every objective link, each group's members and where each objective is stated.</li></ul>${groups.length ? `<p class="rule">To ask for a group to be split, comment on it.</p>` : ""}`)}`, chart, table: `${pagesTable(view, pages, partial)}${objectiveTable}` })}
+${viewBlock({ readings: [...traceGuides(reviews), ...(language?.pages ? GUIDES["page-review"] : [])], id: "trace", level: 2, headingId: "trace", title: "Pages", question: groups.length ? "What is on each page, and where is each objective stated, taught, practised and checked?" : "What is on each page?", lead: `${coverage}${english}${wordingRoute}${emptyNote}${method(`<p class="rule">Each column in Chart mode, and each row in Table mode, is one page. The lanes are:</p><ul class="rule"><li>Course: each page's role. Introduction marks each lesson's first page and pages that state objectives or orient learners. Review and summary marks review, reflection and summary pages. Practice marks pages with a knowledge check or activity.</li><li>Length: on-screen words, and the estimated time, the longer of reading time at ${READING_WPM} words a minute and narration time, as in <a href="#view-pace">Pace</a>.</li><li>Blocks: blocks by what learners do, as in <a href="#view-anatomy">Anatomy</a>.</li><li>Wording: three counts of wording that slows reading, described below.</li><li>Choice questions: the items Item cues checked, the items with at least one of the five patterns that can point to the key, and the items with either option-wording pattern.</li></ul><p class="rule">Each bar is scaled to the highest page in its lane, which the lane label gives. A dashed box marks a page where the rule couldn't run, and a small dot marks a page whose choice questions were checked with none found. An empty cell or blank column means the count doesn't apply, such as item counts on a page with no choice question.</p><p class="rule">Objective rows come from the alignment review. A model groups the objectives and links each group to the instruction, activities and checks that serve it, so groups and links are interpretations.</p><ul class="rule"><li>Each objective group has one row. An indented group builds toward the group above it.</li><li>A page shows one mark per objective group. When the page has several, the chart shows the first of: knowledge check, activity, instruction, objective stated.</li><li>The table lists every objective link, each group's members and where each objective is stated.</li></ul>${groups.length ? `<p class="rule">To ask for a group to be split, comment on it.</p>` : ""}<p class="rule">The three wording counts stay separate:</p><ul class="rule"><li>Long sentences: more than ${(language && lengthReference(language)) ?? "the reference"} words, the dashed line in Sentence length.</li><li>Possible passive patterns, matched by the rule in Sentence structure.</li><li>Rare words without a glossary tooltip, counted on the page where the word first appears in on-screen text, so later pages that use it again show no count for it. Rare words that appear only in questions or answer options are not counted.</li></ul><p class="rule">Long sentences and possible passive patterns cover the page's on-screen sentences and the text of its questions and answer options, but not answer feedback${transcribed ? ", narration or transcripts" : " or narration"}. Question text counts only here: the other sentence and word views leave it out. Source pages are not counted.</p><p class="rule">In Table mode, a count above zero opens to list its sentences or words, each with its id: 3.9.q1 is the first question sentence on page 3.9. A count that includes question or option text says how many of its sentences come from a question.</p><p class="rule">Why these three: in the OneStop eye-movements corpus (Scientific Data, 2025), about 30 adults read each of 1,885 sentences of news text. Sentences over 25 words, possible passive patterns and rare words each made reading slower per word. Clause cues, front-loaded openings and nominalisations did not, so Sentence structure describes them but Pages does not count them. Those readers read news, not a course, and reading time measures effort, not learning.</p>`)}`, chart, table: `${pagesTable(view, pages, language)}${objectiveTable}` })}
 </section>`;
 }
 
@@ -427,5 +431,6 @@ svg .t-taught{fill:none;stroke:var(--ink);stroke-width:1.5}svg .t-stated{fill:no
 .key.t-check{background:var(--accent)}.key.t-zero{background:var(--muted);border-radius:50%;transform:scale(.45)}.key.t-unchecked{border:1px dashed var(--muted)}.key.t-activity{border:1.5px solid var(--accent)}
 .key.t-taught{border:1.5px solid var(--ink);border-radius:50%}.key.t-stated{border:1.5px solid var(--muted);transform:rotate(45deg) scale(.8)}
 .trace-table th,.trace-table td{vertical-align:top}.trace-table th[scope=row]{white-space:nowrap}.trace-table td{overflow-wrap:anywhere}.objective-groups th[scope=row]{white-space:normal}
+.pages-table details.wording[open]{width:min(26rem,calc(100vw - 4rem))}.pages-table .wording-note{display:block;font-size:.8rem;color:var(--ink-2)}.pages-table .wording .review{margin:.35rem 0 0;padding-left:1.2rem;text-align:left}
 .pages-table th[scope=row]{position:sticky;left:0;z-index:1;background:var(--surface);white-space:normal;min-width:11rem;max-width:16rem}.table-wrap:has(>.pages-table){scroll-padding-inline-start:16rem}.pages-table thead th{vertical-align:bottom;min-width:5.5rem}.pages-table thead th:first-child{position:sticky;left:0;z-index:2;background:var(--surface)}
 `;

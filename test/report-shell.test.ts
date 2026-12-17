@@ -122,7 +122,7 @@ test("contents rail lists every section and view drawn, each linking to one elem
 	for (const link of links) assert.equal(html.split(`id="${link}"`).length - 1, 1, link);
 	const positions = links.map((link) => html.indexOf(`id="${link}"`));
 	assert.deepEqual(positions, [...positions].sort((a, b) => a - b), "the rail follows page order");
-	const viewAnchors = presentViews(report).map((id) => html.match(new RegExp(`id="view-${id}"[^>]*>\\s*<div class="view-head"><h[23](?: id="([^"]+)")?`))?.[1] ?? `view-${id}`);
+	const viewAnchors = presentViews(report).filter((id) => id !== "page-review").map((id) => html.match(new RegExp(`id="view-${id}"[^>]*>\\s*<div class="view-head"><h[23](?: id="([^"]+)")?`))?.[1] ?? `view-${id}`);
 	assert.deepEqual(links.filter((link) => viewAnchors.includes(link)), viewAnchors);
 	assert.equal(links[0], "trace");
 	assert.doesNotMatch(nav, /Comments|Comment|comments-title/);
@@ -291,7 +291,8 @@ test("the section list names every view once, and the report draws exactly the v
 	assert.deepEqual([...listed].sort(), [...VIEW_IDS].sort());
 	assert.equal(new Set(listed).size, listed.length);
 	const drawn = [...html.matchAll(/<div class="view" id="view-([a-z-]+)"/g)].map((match) => match[1]);
-	assert.deepEqual(drawn, presentViews(report));
+	assert.deepEqual(drawn, presentViews(report).filter((id) => id !== "page-review"));
+	assert.equal(html.split('id="view-page-review"').length - 1, presentViews(report).includes("page-review") ? 1 : 0, "Pages keeps the anchor that recommendations link to as page-review");
 });
 
 test("Pages rows name their lessons, so the lesson filter can hide them", () => {
@@ -343,7 +344,8 @@ test("without model reviews, views say what is empty and why, and questions prom
 	assert.match(html, /<p class="rule">This report has no concepts review and no objective groups from an alignment review, so Pages shows no new concepts or objectives\. Your AI assistant can run these reviews with Trace\.<\/p>/);
 	assert.match(html, /<p class="view-question">What is on each page\?<\/p>/);
 	const traceGuideTerms = (page: string) => [...page.slice(page.indexOf('id="trace"'), page.indexOf("</section>", page.indexOf('id="trace"'))).matchAll(/<dt>([^<]*)<\/dt>/g)].map((match) => match[1]);
-	assert.deepEqual(traceGuideTerms(html), ["Long runs of pages with no Practice or Review and summary mark"]);
+	const wording = ["A page with several wording counts at once", "Wording counts that come from a question", "Wording counts rising in later lessons"];
+	assert.deepEqual(traceGuideTerms(html), ["Long runs of pages with no Practice or Review and summary mark", ...wording]);
 	assert.match(html, /<p class="view-question">What does the course emphasise\?<\/p>/);
 	assert.match(html, /data-label="Glossary tooltip">No<\/td>/);
 	const refs = [1, 2, 3].map((lesson) => locateBlocks(course).find((block) => block.lessonNumber === lesson)!.ref);
@@ -356,11 +358,11 @@ test("without model reviews, views say what is empty and why, and questions prom
 	const visuals = visualsView(course, { model: "synthetic", opportunities: [{ ref: refs[0]!, channel: "screen", span: "Step one then step two", structure: "sequence", elements: ["One", "Two"], form: "Diagram", note: "Keep the order" }], interpretation: [] }, shape.lessons);
 	const conceptsOnly = renderHtml(buildReport(course.course, { schema: course.schema, studioVersion: course.studioVersion }, courseHash(course), shape, traceView(course, shape.lessons, { concepts }), languageView(course), emphasisView(course)));
 	assert.match(conceptsOnly, /<p class="rule">This report has no objective groups from an alignment review, so Pages shows no objectives\. Your AI assistant can run this review with Trace\.<\/p>/);
-	assert.deepEqual(traceGuideTerms(conceptsOnly), ["New concepts bunched on a few pages"]);
+	assert.deepEqual(traceGuideTerms(conceptsOnly), ["New concepts bunched on a few pages", ...wording]);
 	const reviewed = renderHtml({ ...buildReport(course.course, { schema: course.schema, studioVersion: course.studioVersion }, courseHash(course), shape, traceView(course, shape.lessons, { alignment, concepts }), languageView(course), emphasisView(course, concepts, alignment)), alignment, concepts, visuals });
 	assert.doesNotMatch(reviewed, /This report has no|columns? (are|is) empty in Table mode/);
 	assert.match(reviewed, /<p class="meta reviews"><strong>Reviews in this report\.<\/strong> Ran: Alignment, Concepts and Diagram opportunities\. Not run: Learner tasks, Terms and Confusable concepts\. Your AI assistant can run these with Trace\./);
-	assert.deepEqual(traceGuideTerms(reviewed), ["Objectives stated but never practised or checked", "Long stretches of instruction with no activity or check", "New concepts bunched on a few pages"]);
+	assert.deepEqual(traceGuideTerms(reviewed), ["Objectives stated but never practised or checked", "Long stretches of instruction with no activity or check", "New concepts bunched on a few pages", ...wording]);
 	assert.match(reviewed, /<p class="view-question">What is on each page, and where is each objective stated, taught, practised and checked\?<\/p>/);
 	assert.match(reviewed, /<p class="view-question">What does the course emphasise, and where could a diagram carry the text\?<\/p>/);
 });
@@ -404,7 +406,7 @@ test("every view's data rows and list items carry explicit lesson information", 
 	}
 	walk(parse(renderHtml(allViews)));
 	assert.ok(rows > 100);
-	for (const id of presentViews(allViews)) assert.ok(seen.has(id), `${id} was not exercised`);
+	for (const id of presentViews(allViews).filter((id) => id !== "page-review")) assert.ok(seen.has(id), `${id} was not exercised`);
 });
 
 test("course and model text cannot add markup or script to report.html", async () => {

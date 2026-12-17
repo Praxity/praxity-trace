@@ -18,6 +18,10 @@ A reviewer level that differs from the listed one gets its own band right of the
 
 Ordered taxonomies read upward from the lowest level; Fink's dimensions are not a hierarchy. The solid dot stays at the listed level, the verb-list measurement; the open grey circle at the reviewer's level is an interpretation, joined to it and labelled where it sits.
 
+### `src/trace.ts`: `renderTrace` (wording counts)
+
+Pages' wording counts open to their sentences only in Table mode, because chart marks take no focus. A note in the lead, shown in both modes, tells chart readers to open a count in Table mode to see the sentences or words behind it.
+
 ### `src/modes.ts`: `absence`
 
 Absence claims share one coverage qualifier in HTML, SVG labels and plain tooltips. Charts have role="img", so keep their labels noninteractive; the table supplies the coverage link.

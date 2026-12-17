@@ -17,13 +17,13 @@ const choice = (ref: string, stem: string, options: string[], line: number, sele
 });
 const page = (number: number, title: string, blocks: unknown[]) => ({ ref: `a/page/${number}`, id: null, number, title, blocks });
 
-function report(locale: string) {
+function report(locale: string, stem = "Which colour marks the drain?") {
 	const course = parseCourse(JSON.stringify({
 		ok: true, schema: "praxity-inspect/1", projectionVersion: 2, studioVersion: "synthetic", revision: "a".repeat(64), course: { title: "Pumps", locale },
 		lessons: [{ file: "a.prax", title: "Pumps", sha256: "synthetic", narration: [], unlinkedNarration: [], unlinkedNarrationCount: 0, pages: [
 			page(1, "Welcome", [text("a/1", "<p>Close the valve. Open the drain. Check the gauge. Read the label. Wear the gloves. Lock the panel. Test the alarm. Clear the floor. Note the time. Sign the sheet.</p>", 3)]),
 			page(2, "Pump checks", [text("a/2", "<p>The pump is checked by the operator every morning before the first shift starts and before any valve on the main line is opened for the day by the crew on duty at the plant.</p><p>Each frobnicate needs a tag.</p>", 8)]),
-			page(3, "Check", [choice("a/3", "Which colour marks the drain?", ["Red", "Blue", " blue! ", "Violet"], 12)]),
+			page(3, "Check", [choice("a/3", stem, ["Red", "Blue", " blue! ", "Violet"], 12)]),
 			page(4, "Colours", [choice("a/4", "Which colours mark a drain?", ["Red", "Blue", "Green", "Violet"], 16, "multiple")]),
 			page(5, "Sources", [text("a/5", "<p>Photo by a frobnicate archive.</p>", 20)]),
 		] }],
@@ -56,7 +56,7 @@ test("Pages shows every count in Table mode and a scaled lane per count in Chart
 	const table = view.match(/<table class="blocks trace-table pages-table"[\s\S]*?<\/table>/)?.[0] ?? "";
 	const row = (number: number) => table.match(new RegExp(`<tr id="pages-1\\.${number}" data-lesson="1"[^>]*><th[^>]*><span data-page="1\\.${number}">[\\s\\S]*?</tr>`))?.[0] ?? "";
 	const cell = (number: number, label: string) => row(number).match(new RegExp(`data-label="${label}">([^<]*)</td>`))?.[1];
-	assert.equal(cell(2, "Long sentences"), "1");
+	assert.match(row(2), /data-sort="1"[^>]* data-label="Long sentences"><details class="wording"><summary>1</);
 	assert.equal(cell(3, "Items with a cue to the key"), "1");
 	assert.equal(cell(4, "Items checked"), "0");
 	assert.equal(cell(4, "Items with a cue to the key"), "Not checked: Item cues left out every choice question on this page");
@@ -100,16 +100,42 @@ test("a course with no prose sentences has no length reference, so Pages leaves 
 	assert.equal(built.pages[0]?.passive, 0);
 });
 
-test("page numbers link to their row in Pages, and each Pages row links to the same page in Anatomy, Pace and Sentences to review by page", () => {
+test("page numbers link to their row in Pages, and each Pages row links to the same page in Anatomy and Pace", () => {
 	const html = renderHtml(report("en"));
 	const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]!);
 	assert.deepEqual(ids.filter((id, index) => ids.indexOf(id) !== index), []);
 	const targets = [...new Set([...html.matchAll(/href="#([^"]+)"/g)].map((match) => match[1]!))];
 	assert.deepEqual(targets.filter((target) => !ids.includes(target)), []);
 	const row = (id: string) => html.match(new RegExp(`<tr id="${id.replace(".", "\\.")}"[\\s\\S]*?</tr>`))?.[0] ?? "";
-	assert.match(row("pages-1.2"), /<span class="see-also"><a href="#anatomy-1\.2">Anatomy<\/a> · <a href="#pace-1\.2">Pace<\/a> · <a href="#page-review-1\.2">Sentences<\/a><\/span>/);
+	assert.match(row("pages-1.2"), /<span class="see-also"><a href="#anatomy-1\.2">Anatomy<\/a> · <a href="#pace-1\.2">Pace<\/a><\/span>/);
 	assert.match(row("pages-1.5"), /<span class="see-also"><a href="#anatomy-1\.5">Anatomy<\/a> · <a href="#pace-1\.5">Pace<\/a><\/span>/);
-	for (const id of ["pace-1.2", "page-review-1.2"]) assert.match(row(id), /<a href="#pages-1\.2" data-page="1\.2"/);
+	assert.match(row("pace-1.2"), /<a href="#pages-1\.2" data-page="1\.2"/);
 	assert.match(html, /<tr id="anatomy-1\.3" [^>]*><th scope="row"[^>]*>assessment<\/th>/);
 	assert.match(html, /<th scope="row"[^>]*><span class="file"><a href="#pages-1\.3" data-page="1\.3">[^<]+<\/a> · a\.prax:12<\/span><\/th>/);
+});
+
+test("Pages opens each wording count above zero to list its sentences or words, in place of a separate Sentences to review by page view", () => {
+	const built = report("en", "Which valve is opened by the crew?");
+	const html = renderHtml({ ...built, recommendations: { model: "synthetic", items: [{ focus: "Shorten the pump check", why: "Page 1.2 has a long sentence.", views: ["page-review"], refs: [] }], places: {} } });
+	const visible = html.replace(/<script>[\s\S]*?<\/script>/g, "");
+	assert.doesNotMatch(visible, /Sentences to review by page|data-view="page-review"|href="#page-review-|Sentences and rare words by page/);
+	const view = html.slice(html.indexOf('id="view-trace"'), html.indexOf("</section>", html.indexOf('id="view-trace"')));
+	const cell = (key: string, label: string) => view.match(new RegExp(`<tr id="pages-${key.replace(".", "\\.")}"[\\s\\S]*?<td([^>]*) data-label="${label}">([\\s\\S]*?)</td>`))?.slice(1) ?? [];
+	const [longAttributes, long] = cell("1.2", "Long sentences");
+	assert.match(longAttributes ?? "", /data-sort="1"/);
+	assert.match(long ?? "", /^<details class="wording"><summary>1<span class="sr"> long sentence<\/span><\/summary><ol class="review"><li data-lesson="1" data-sentence="1\.2\.s1"><q>The pump is checked by the operator every morning[^<]*<\/q> <span class="file"><code>1\.2\.s1<\/code> · \d+ words · on screen · <span data-ref="[^"]+"><a href="#pages-1\.2" data-page="1\.2"/);
+	const [passiveAttributes, passive] = cell("1.3", "Possible passive patterns");
+	assert.match(passiveAttributes ?? "", /data-sort="1"/);
+	assert.match(passive ?? "", /^<details class="wording"><summary>1<span class="sr"> possible passive pattern<\/span><span class="wording-note">1 from a question<\/span><\/summary><ol class="review"><li data-lesson="1" data-sentence="1\.3\.q1"><q>Which valve is opened by the crew\?<\/q> <span class="file"><code>1\.3\.q1<\/code> · question or option · /);
+	assert.match(cell("1.2", "Rare words without a tooltip")[1] ?? "", /^<details class="wording"><summary>1<span class="sr"> rare word without a tooltip<\/span><\/summary><ul class="review"><li data-lesson="1">frobnicate <span class="file"><code>1\.2\.s2<\/code> · <span data-ref="[^"]+">/);
+	assert.equal(cell("1.1", "Long sentences")[1], "0");
+	assert.equal(cell("1.5", "Long sentences")[1], "Not checked: source page");
+	assert.equal(cell("1.3", "Long sentences")[1], "0");
+	assert.match(view, /<p class="rule" id="view-page-review">In Table mode, open a count of long sentences, possible passive patterns or rare words to see the sentences or words behind it\.<\/p>/);
+	assert.match(view, /3\.9\.q1 is the first question sentence on page 3\.9/);
+	assert.match(view, /OneStop eye-movements corpus/);
+	assert.match(view, /<dt>A page with several wording counts at once<\/dt>/);
+	assert.match(html, /<a href="#view-page-review">Wording counts in Pages<\/a>/);
+	assert.doesNotMatch(visible.slice(visible.indexOf('aria-labelledby="sentences"')), /Sentences to review/);
+	assert.match(html, /The wording counts in Pages are the exception: they also count question and option text\./);
 });

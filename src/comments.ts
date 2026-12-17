@@ -310,9 +310,10 @@ export function commentsClient() {
     return at < 0 ? null : nodes.find(([node, start]) => start <= at && at < start + (node.textContent?.length || 0))?.[0].parentElement || null;
   };
   const findAnchors = (comment: Comment): Element[] => {
-    const heading = comment.view ? document.getElementById(comment.view) : null;
+    const view = comment.heading === 'Sentences to review by page' ? 'trace' : comment.view;
+    const heading = view ? document.getElementById(view) : null;
     const scope = heading?.closest('section[aria-labelledby]') || root;
-    if (comment.view && !heading) return [];
+    if (view && !heading) return [];
     const matches: Element[] = [];
     if (comment.target.sentence) {
       const sentence = document.getElementById(comment.target.sentence) || scope.querySelector(`li[data-sentence="${CSS.escape(comment.target.sentence)}"]`);

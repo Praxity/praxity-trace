@@ -83,7 +83,7 @@ One chart or table answering one design question. Structure contains Anatomy and
 _Avoid_: dashboard, widget
 
 **Pages**:
-The view with one row per page in Table mode and one column per page in Chart mode. It gathers each page's role, words, estimated time, blocks by what learners do, the three counts from Sentences to review by page and the item-cue counts. A cell is a number when measured, empty when the count doesn't apply to the page, and "Not checked" with a reason when the rule couldn't run.
+The view with one row per page in Table mode and one column per page in Chart mode. It gathers each page's role, words, estimated time, blocks by what learners do, three wording counts (long sentences, possible passive patterns and rare words without a tooltip) and the item-cue counts. In Table mode a wording count above zero opens to list the sentences or words behind it. A cell is a number when measured, empty when the count doesn't apply to the page, and "Not checked" with a reason when the rule couldn't run.
 _Avoid_: Course trace, page summary
 
 **Mark**:

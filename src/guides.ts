@@ -77,7 +77,7 @@ export const GUIDES = {
 	readability: [
 		{ see: "A lesson with few shared words between sentences", could: "Open a passage and check whether each sentence makes its connection to the previous one clear." },
 		{ see: "Few causal or contrast connectives in an explanatory lesson", could: "Open an explanatory passage and check whether it states the cause or contrast it relies on." },
-		{ see: "A lesson high on sentence length, clause cues and rare words together", could: "Read its sentences listed in Sentence structure and Sentences to review by page to see which wording accounts for the counts." },
+		{ see: "A lesson high on sentence length, clause cues and rare words together", could: "Read its sentences listed in Sentence structure and under its pages' wording counts in Pages to see which wording accounts for the counts." },
 		{ see: "A lesson several Flesch–Kincaid grades above the rest", could: "Compare its sentence lengths and subject terms with a lesson at a lower grade." },
 	],
 	structure: [
@@ -85,9 +85,9 @@ export const GUIDES = {
 		{ see: "The same construction repeating in one lesson", could: "Read those sentences together and check whether the same revision would clarify each one." },
 	],
 	"page-review": [
-		{ see: "A page with several counts at once", could: "Open that page under Sentences and rare words by page and check which wording learners must work through before they reach the task." },
-		{ see: "Flagged sentences in questions", could: "Read the question and its options and check whether the wording, rather than the skill, decides who answers correctly." },
-		{ see: "Counts rising in later lessons", could: "Compare a late page with an early one to see which count rises, then read the sentences behind it under Sentences and rare words by page." },
+		{ see: "A page with several wording counts at once", could: "Open that page's counts in Table mode and check which wording learners must work through before they reach the task." },
+		{ see: "Wording counts that come from a question", could: "Read the question and its options and check whether the wording, rather than the skill, decides who answers correctly." },
+		{ see: "Wording counts rising in later lessons", could: "Compare a late page with an early one to see which count rises, then open that count to read the sentences behind it." },
 	],
 	vocabulary: [
 		{ see: "A lesson with many rare words", could: "Open the Rare words list and check how the lesson explains its subject terms." },

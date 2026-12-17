@@ -28,7 +28,7 @@ const section = (id: string, title: string, question: string, body: () => string
 };
 
 export const SECTIONS: Section[] = [
-	{ views: [{ id: "trace", present: always }], render: (report) => renderTrace(report.trace, report.pages, Boolean(report.coverage)) },
+	{ views: [{ id: "trace", present: always }, { id: "page-review", present: (report) => Boolean(report.language.pages) }], render: (report) => renderTrace(report.trace, report.pages, Boolean(report.coverage), report.language) },
 	{
 		views: [{ id: "anatomy", present: always }, { id: "pace", present: always }],
 		render: (report) =>
@@ -61,7 +61,6 @@ export const SECTIONS: Section[] = [
 			{ id: "sentence-length", present: always },
 			{ id: "readability", present: always },
 			{ id: "structure", present: always },
-			{ id: "page-review", present: (report) => Boolean(report.language.pages) },
 		],
 		render: (report) => renderSentences(report.language),
 	},
