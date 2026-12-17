@@ -342,8 +342,6 @@ async function keyboard(page: Page): Promise<void> {
 					assert.equal(await view.locator(":scope > .mode-chart").isVisible(), value === "chart", "Global keyboard switch updates chart panels");
 					assert.equal(await view.locator(":scope > .mode-table").isVisible(), value === "table", "Global keyboard switch updates table panels");
 				}
-			} else if (name === "theme") {
-				assert.equal(await page.locator("html").getAttribute("data-theme"), value === "system" ? null : value, "Theme keyboard switch applies its chosen theme");
 			} else if (name === "pace-view" || name === "availability-view") {
 				const panels = page.locator(name === "pace-view" ? ".pace-mode" : ".avail-mode");
 				assert.ok(await panels.count(), `${name} must have chart panels`);
@@ -352,6 +350,60 @@ async function keyboard(page: Page): Promise<void> {
 		}
 		assert.equal(seen.size, await options.count(), `${name} arrows reach every choice`);
 	}
+}
+
+async function themeButton(page: Page): Promise<void> {
+	const expectTheme = async (target: Page, theme: "light" | "dark", saved: string | null, label: string) => {
+		const button = target.locator("#theme-toggle");
+		const next = theme === "dark" ? "light" : "dark";
+		await button.and(target.locator(`[aria-label="Switch to ${next} mode"]`)).waitFor({ timeout: 2_000 }).catch(() => {});
+		assert.equal(await button.getAttribute("aria-label"), `Switch to ${next} mode`, `${label}: button names the other mode`);
+		assert.equal(await button.locator("svg:visible").count(), 1, `${label}: button shows one icon`);
+		assert.equal(await button.locator(theme === "dark" ? ".theme-sun" : ".theme-moon").isVisible(), true, `${label}: ${theme} mode shows the ${theme === "dark" ? "sun" : "moon"}`);
+		assert.equal(await target.evaluate(() => Number(getComputedStyle(document.querySelector(".viz-root")!).backgroundColor.match(/\d+/)?.[0]) < 128), theme === "dark", `${label}: page is ${theme}`);
+		assert.equal(await target.evaluate(() => { try { return localStorage.getItem("trace-theme"); } catch { return "blocked"; } }), saved, `${label}: saved choice`);
+	};
+	try {
+		await expectTheme(page, "light", null, "Light system, nothing saved");
+		await page.emulateMedia({ colorScheme: "dark" });
+		await expectTheme(page, "dark", null, "System turns dark before any choice");
+		const button = page.getByRole("button", { name: "Switch to light mode" });
+		await button.hover();
+		await button.click();
+		await expectTheme(page, "light", "light", "Click on a dark system");
+		assert.equal(await page.locator("#report-tip").innerText(), "Switch to dark mode", "Tooltip names the next mode after a click");
+		await page.emulateMedia({ colorScheme: "light" });
+		await page.emulateMedia({ colorScheme: "dark" });
+		await expectTheme(page, "light", "light", "Saved choice ignores system changes");
+		await page.reload();
+		await expectTheme(page, "light", "light", "Saved light choice on a dark system after reload");
+		await page.locator("#theme-toggle").focus();
+		await page.keyboard.press("Enter");
+		await expectTheme(page, "dark", "dark", "Enter");
+		assert.equal(await page.locator("#theme-toggle").evaluate(element => element === document.activeElement), true, "Focus stays on the button");
+		await page.emulateMedia({ colorScheme: "light" });
+		await page.reload();
+		await expectTheme(page, "dark", "dark", "Saved dark choice on a light system after reload");
+		await page.locator("#theme-toggle").focus();
+		await page.keyboard.press("Space");
+		await expectTheme(page, "light", "light", "Space");
+	} finally { await page.emulateMedia({ colorScheme: "light" }); }
+	const browser = page.context().browser();
+	assert.ok(browser);
+	const touch = await browser.newContext({ hasTouch: true, colorScheme: "light" });
+	try {
+		const blocked = await touch.newPage();
+		const errors: Error[] = [];
+		blocked.on("pageerror", error => errors.push(error));
+		await blocked.addInitScript(() => Object.defineProperty(window, "localStorage", { get() { throw new DOMException("Storage is blocked", "SecurityError"); } }));
+		await blocked.goto(page.url());
+		await expectTheme(blocked, "light", "blocked", "Blocked storage");
+		await blocked.locator("#theme-toggle").tap();
+		await expectTheme(blocked, "dark", "blocked", "Tap with blocked storage");
+		await blocked.locator("#theme-toggle").tap();
+		await expectTheme(blocked, "light", "blocked", "Second tap with blocked storage");
+		assert.deepEqual(errors, [], "Blocked storage raises no page errors");
+	} finally { await touch.close(); }
 }
 
 async function scrollButtons(page: Page): Promise<void> {
@@ -567,6 +619,7 @@ for (const [name, inputPath] of reportFixtures) test(`generated report ${name} m
 			["Table Tab order and focus contrast", async () => { await mode(page, "table"); await tabOrder(page); }],
 			["expanded Table Tab order and focus contrast", async () => { await mode(page, "table"); await expandDisclosures(page); await tabOrder(page); }],
 			["keyboard switches, disclosures and lesson menus", () => keyboard(page)],
+			["theme button follows the system until a choice, then remembers it", () => themeButton(page)],
 			["keyboard scroll buttons and endpoint focus", () => scrollButtons(page)],
 			["Table reflow at 320 CSS px", () => reflow(page)],
 			["stacked Table accessibility semantics at 320 CSS px", () => tableSemantics(page)],

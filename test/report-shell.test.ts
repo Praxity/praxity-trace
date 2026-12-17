@@ -247,10 +247,10 @@ test("an open question counts as an activity, not a knowledge check", async () =
 	assert.equal(isKnowledgeCheck(block({ placeholder: "Your reflection" })), false);
 });
 
-test("dark styles apply for the Dark choice, or System on a dark system, never for Light", async () => {
-	const { THEME_STYLE, THEME_SWITCH, themeable } = await import("../src/theme.ts");
-	assert.match(THEME_SWITCH, /role="radiogroup" aria-label="Theme"/);
-	assert.match(THEME_SWITCH, /value="system" aria-label="Match the system theme" checked/);
+test("dark styles apply for a dark choice, or a dark system before any choice, never for a light choice", async () => {
+	const { THEME_STYLE, themeable } = await import("../src/theme.ts");
+	assert.match(html, /<button type="button" id="theme-toggle" class="icon-button" aria-label="Switch to dark mode" title="Switch to dark mode"><svg class="icon theme-moon"[^]*?<svg class="icon theme-sun"/);
+	assert.doesNotMatch(html, /name="theme"/);
 	assert.match(THEME_STYLE, /:root\[data-theme=dark\]\{color-scheme:dark\}/);
 	const css = themeable(".a{color:black}@media (prefers-color-scheme:dark){.a,.b svg{color:white}.c{fill:red}}.d{x:1}");
 	assert.equal(css, ".a{color:black}@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .a,:root:not([data-theme=light]) .b svg{color:white}:root:not([data-theme=light]) .c{fill:red}}:root[data-theme=dark] .a,:root[data-theme=dark] .b svg{color:white}:root[data-theme=dark] .c{fill:red}.d{x:1}");

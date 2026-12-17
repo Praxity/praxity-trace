@@ -20,7 +20,7 @@ import { FILTER_ALL, method, MODES_ALL, MODES_SCRIPT, MODES_STYLE, outline, sect
 import { reviewStatus, SECTIONS } from "./sections.ts";
 import { SCROLL_HINT_SCRIPT, SCROLL_HINT_STYLE } from "./scrollhint.ts";
 import { COMMENTS_MARKUP, COMMENTS_SCRIPT, COMMENTS_STYLE } from "./comments.ts";
-import { THEME_HEAD_SCRIPT, THEME_SCRIPT, THEME_STYLE, THEME_SWITCH, themeable } from "./theme.ts";
+import { THEME_HEAD_SCRIPT, THEME_SCRIPT, THEME_BUTTON, THEME_STYLE, themeable } from "./theme.ts";
 import { type LessonAnatomy, type Rhythm, rhythm } from "./anatomy.ts";
 import { lessonTitle, pageKey, pageLink } from "./places.ts";
 import { probeInputLimit, type ItemCuesView } from "./item-cues.ts";
@@ -544,7 +544,7 @@ export function renderHtml(report: Report): string {
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(report.course.title)} · Praxity Trace</title><script>${THEME_HEAD_SCRIPT}</script><style>${themeable(`${STYLE}${ALIGNMENT_STYLE}${CONCEPTS_STYLE}${LANGUAGE_STYLE}${EMPHASIS_STYLE}${TERMS_STYLE}${VISUALS_STYLE}${TRACE_STYLE}${FLOW_STYLE}${SPACING_STYLE}${AVAILABILITY_STYLE}${RECOMMENDATIONS_STYLE}${DISTINCTIONS_STYLE}${MODES_STYLE}${SCROLL_HINT_STYLE}${COMMENTS_STYLE}${report.tasks ? TASKS_STYLE : ""}`)}${THEME_STYLE}${report.source.projectionVersion === 2 ? `.source-evidence{max-width:46rem;overflow-wrap:anywhere}.source-evidence h3{font-size:1rem;margin:1rem 0 .25rem}.source-evidence ul{padding-left:1.25rem;margin:.25rem 0}.source-evidence li+li{margin-top:.5rem}` : ""}</style></head>
 <body><main class="viz-root">
-<header class="topbar"><p class="topbar-title"><span class="product">Praxity Trace</span><span class="course">${esc(report.course.title)}</span></p><div class="topbar-controls">${MODES_ALL}${FILTER_ALL}${THEME_SWITCH}${COMMENTS_MARKUP}</div></header>
+<header class="topbar"><p class="topbar-title"><span class="product">Praxity Trace</span><span class="course">${esc(report.course.title)}</span></p><div class="topbar-controls">${MODES_ALL}${FILTER_ALL}${THEME_BUTTON}${COMMENTS_MARKUP}</div></header>
 <!-- contents rail -->
 <div class="report-content">
 <div class="report-head">
