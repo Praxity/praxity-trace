@@ -70,12 +70,12 @@ export const SECTIONS: Section[] = [
 			{ id: "acronyms", present: always },
 			{ id: "terms", present: (report) => Boolean(report.terms) },
 		],
-		render: (report) => renderWords(report.language, report.terms),
+		render: (report) => renderWords(report.language, report.terms, Boolean(report.coverage)),
 	},
 	{
 		views: [{ id: "emphasis", present: always }, { id: "visuals", present: (report) => Boolean(report.visuals) }],
 		render: (report) =>
-			section("presentation", "Presentation", report.visuals ? "What does the course emphasise, and where could a diagram carry the text?" : "What does the course emphasise?", () => `${renderEmphasis(report.emphasis)}\n${report.visuals ? renderVisuals(report.visuals) : ""}`),
+			section("presentation", "Presentation", report.visuals ? "What does the course emphasise, and where could a diagram carry the text?" : "What does the course emphasise?", () => `${renderEmphasis(report.emphasis, Boolean(report.coverage))}\n${report.visuals ? renderVisuals(report.visuals) : ""}`),
 	},
 ];
 

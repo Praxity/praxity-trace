@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -18,7 +18,12 @@ test("larger report keeps visual tables decorative and disclosures reachable", {
 	}
 	const directory = await mkdtemp(join(tmpdir(), "trace-larger-accessibility-"));
 	context.after(() => rm(directory, { recursive: true, force: true }));
-	const result = spawnSync(process.execPath, [join(root, "src/cli.ts"), "report", join(root, "test/fixtures/lantern-marsh/inspect.json"), "--out", directory], { cwd: root, encoding: "utf8", timeout: 30_000 });
+	const fixture = JSON.parse(await readFile(join(root, "test/fixtures/lantern-marsh/inspect.json"), "utf8"));
+	const text = fixture.lessons[0].pages[0].blocks[1].texts[0];
+	text.value = text.value.replace("station", "<strong>station</strong>");
+	const input = join(directory, "inspect.json");
+	await writeFile(input, JSON.stringify(fixture));
+	const result = spawnSync(process.execPath, [join(root, "src/cli.ts"), "report", input, "--out", directory], { cwd: root, encoding: "utf8", timeout: 30_000 });
 	assert.equal(result.status, 0, `Report CLI failed: ${result.error ?? ""}\n${result.stdout}\n${result.stderr}`);
 	const browser = await chromium.launch({ headless: true });
 	try {

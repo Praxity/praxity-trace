@@ -387,11 +387,13 @@ test("Lantern Marsh transcript rows appear in every language table and in the se
 		"across all on-screen, narration and transcript sentences.",
 		"When two channels on the same page have identical text, the sentence appears once.",
 		"3.9.n2 the second narration sentence and 3.9.t2 the second transcript sentence. Each list holds the lesson's on-screen, narration and transcript sentences together, so its count is the total of the lesson's rows.",
-		"on screen, in tooltips, in narration and in transcripts.",
 		"How long are the sentences, on screen, in narration and in transcripts?",
 		"</svg> by mark area</span>",
 	]) assert.ok(rendered.includes(text), text);
 	assert.doesNotMatch(rendered, /on screen and in narration\?|dot area/);
+	const withAcronym = JSON.parse(readFileSync(new URL("./fixtures/lantern-marsh/inspect.json", import.meta.url), "utf8"));
+	withAcronym.lessons[0].pages[0].blocks[1].texts[0].value += "<p>Ask the PSV keeper.</p>";
+	assert.ok(renderWords(languageView(parseCourse(JSON.stringify(withAcronym)))).includes("on screen, in tooltips, in narration and in transcripts."));
 });
 
 test("transcript sentences carry t ids and the media block as their source pointer in review lists, rare words and acronyms", () => {

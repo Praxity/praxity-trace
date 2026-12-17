@@ -172,6 +172,16 @@ ${lead}${chart === undefined ? `<div class="mode-table only">${table}</div>` : `
 </div>`;
 }
 
+export function emptyView(id: string, title: string, message: string): string {
+	drawn?.push({ title, level: 3, anchor: `view-${id}`, view: id });
+	return `<div class="view" id="view-${esc(id)}" data-view="${esc(id)}">
+<div class="view-head"><h3>${esc(title)}</h3></div>
+<p class="rule">${message}</p>
+</div>`;
+}
+
+export const notFound = (what: string, partial: boolean) => (partial ? `${what} in the text Trace could read (see <a href="#coverage">coverage note</a>).` : `${what}.`);
+
 function guide(id: string, readings: Reading[] = isViewId(id) ? GUIDES[id] : []): string {
 	return readings.length
 		? `<details class="method guide"><summary>What to look for</summary><dl class="readings">${readings.map((reading) => `<div${reading.mode ? ` data-guide-mode="${reading.mode}"` : ""}${reading.paceMode ? ` data-guide-pace="${reading.paceMode}"` : ""}><dt>${esc(reading.see)}</dt><dd>${esc(reading.could)}</dd></div>`).join("")}</dl></details>`

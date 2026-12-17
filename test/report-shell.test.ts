@@ -303,7 +303,9 @@ test("Pages rows name their lessons, so the lesson filter can hide them", () => 
 });
 
 test("every chart responds to the lesson filter: a per-lesson version or marks tagged with their lessons", () => {
-	const views = html.split('<div class="view" id="view-').slice(1);
+	const emphasised = structuredClone(course);
+	emphasised.lessons[0]!.pages[0]!.blocks.push({ id: "emphasis-chart", type: "text", line: 1, data: { content: "<strong>Bold</strong> text" } });
+	const views = (html + renderEmphasis(emphasisView(emphasised))).split('<div class="view" id="view-').slice(1);
 	let charts = 0;
 	for (const view of views) {
 		const id = view.slice(0, view.indexOf('"'));
@@ -386,7 +388,9 @@ test("every view's data rows and list items carry explicit lesson information", 
 	const concepts = conceptsView(course, { model: "synthetic", concepts: refs.map((ref, i) => ({ id: `C${i}`, name: `Idea ${i}`, prerequisites: i ? ["C0"] : [], occurrences: [{ ref, role: "defined" }] })), interpretation: [] });
 	const terms = termsView(course, { model: "synthetic", flags: refs.map((ref) => ({ ref, channel: "screen", kind: "term", span: "Idea", note: "Needs a definition", explainedAt: null })), interpretation: [] });
 	const visuals = visualsView(course, { model: "synthetic", opportunities: [{ ref: refs[0]!, channel: "screen", span: "Step one then step two", structure: "sequence", elements: ["One", "Two"], form: "Diagram", note: "Keep the order" }], interpretation: [] }, shape.lessons);
-	const allViews = { ...report, alignment, concepts, terms, visuals, spacing: spacingView(concepts, shape.lessons), availability: availabilityView(course, alignment, shape.lessons), distinctions: { model: "synthetic", pairs: [{ a: "One", b: "Two", why: "Similar words", stated: [refs[0]!], contrasted: [refs[2]!], checked: [] }], places: terms.places, interpretation: [] } };
+	const emphasised = structuredClone(course);
+	emphasised.lessons[0]!.pages[0]!.blocks.push({ id: "emphasis-rows", type: "text", line: 1, data: { content: "<strong>Bold</strong> text" } });
+	const allViews = { ...report, emphasis: emphasisView(emphasised), alignment, concepts, terms, visuals, spacing: spacingView(concepts, shape.lessons), availability: availabilityView(course, alignment, shape.lessons), distinctions: { model: "synthetic", pairs: [{ a: "One", b: "Two", why: "Similar words", stated: [refs[0]!], contrasted: [refs[2]!], checked: [] }], places: terms.places, interpretation: [] } };
 	const seen = new Set<string>();
 	let rows = 0;
 	type Node = import("parse5").DefaultTreeAdapterMap["node"];
