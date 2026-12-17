@@ -7,7 +7,7 @@ import { languageView } from "../src/language.ts";
 import { buildReport, renderHtml } from "../src/report.ts";
 import { traceView } from "../src/trace.ts";
 
-function html(content: string, partial = false) {
+function html(content: string, partial = false, block: object = { id: "b1", type: "text", line: 3, data: { content } }) {
 	const course = parseCourse(JSON.stringify(partial ? {
 		ok: true, schema: "praxity-inspect/1", projectionVersion: 2, studioVersion: "synthetic", revision: "c".repeat(64), course: { title: "Pumps", locale: "en" },
 		lessons: [{ file: "a.prax", title: "Pumps", sha256: "synthetic", narration: [], unlinkedNarration: [], unlinkedNarrationCount: 0, pages: [
@@ -15,7 +15,7 @@ function html(content: string, partial = false) {
 		] }],
 	} : {
 		ok: true, schema: "praxity-inspect/0", studioVersion: "0.2.0", course: { title: "Pumps", locale: "en" },
-		lessons: [{ file: "a.prax", title: "Pumps", sha256: "x", pages: [{ id: "p1", number: 1, title: "Valves", blocks: [{ id: "b1", type: "text", line: 3, data: { content } }] }] }],
+		lessons: [{ file: "a.prax", title: "Pumps", sha256: "x", pages: [{ id: "p1", number: 1, title: "Valves", blocks: [block] }] }],
 	}));
 	const shape = anatomy(course);
 	return renderHtml(buildReport(course.course, { schema: course.schema, studioVersion: course.studioVersion }, courseHash(course), shape, traceView(course, shape.lessons, {}), languageView(course), emphasisView(course)));
@@ -39,6 +39,12 @@ test("an empty Acronyms or Emphasis result says when Trace read only part of the
 	const blank = html("");
 	assert.match(view(blank, "acronyms"), /<p class="rule">Trace found no text to check for acronyms\.<\/p>/);
 	assert.match(view(blank, "emphasis"), /<p class="rule">Trace found no on-screen text to check for emphasis\.<\/p>/);
+});
+
+test("a quiz-only course with no acronyms says none were found, not that it had no text to check", () => {
+	const quiz = (question: string) => html("", false, { id: "b1", type: "assessment", line: 3, data: { question, assessmentType: "single", options: [{ text: "Close the valve", correct: true }, { text: "Open the drain", correct: false }] } });
+	assert.match(view(quiz("Which step comes first?"), "acronyms"), /<p class="rule">No acronyms found\.<\/p>/);
+	assert.match(view(quiz("Which PPE comes first?"), "acronyms"), /<th scope="row"[^>]*>PPE<\/th>/);
 });
 
 test("Acronyms and Emphasis with results keep their question, table and method", () => {

@@ -70,7 +70,7 @@ export const SECTIONS: Section[] = [
 			{ id: "acronyms", present: always },
 			{ id: "terms", present: (report) => Boolean(report.terms) },
 		],
-		render: (report) => renderWords(report.language, report.terms, Boolean(report.coverage)),
+		render: (report) => renderWords(report.language, report.terms, Boolean(report.coverage), report.pages),
 	},
 	{
 		views: [{ id: "emphasis", present: always }, { id: "visuals", present: (report) => Boolean(report.visuals) }],
