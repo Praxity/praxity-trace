@@ -431,6 +431,6 @@ svg .t-taught{fill:none;stroke:var(--ink);stroke-width:1.5}svg .t-stated{fill:no
 .key.t-check{background:var(--accent)}.key.t-zero{background:var(--muted);border-radius:50%;transform:scale(.45)}.key.t-unchecked{border:1px dashed var(--muted)}.key.t-activity{border:1.5px solid var(--accent)}
 .key.t-taught{border:1.5px solid var(--ink);border-radius:50%}.key.t-stated{border:1.5px solid var(--muted);transform:rotate(45deg) scale(.8)}
 .trace-table th,.trace-table td{vertical-align:top}.trace-table th[scope=row]{white-space:nowrap}.trace-table td{overflow-wrap:anywhere}.objective-groups th[scope=row]{white-space:normal}
-.pages-table details.wording[open]{width:min(26rem,var(--fit,calc(100vw - 4rem)))}.pages-table .wording-note{display:block;font-size:.8rem;color:var(--ink-2)}.pages-table .wording .review{margin:.35rem 0 0;padding-left:1.2rem;text-align:left}
+.pages-table details.wording[open]{width:min(26rem,var(--fit,calc(100vw - 4rem)))}.pages-table .wording-note{display:block;font-size:.8125rem;color:var(--ink-2)}.pages-table .wording .review{margin:.35rem 0 0;padding-left:1.2rem;text-align:left}
 .pages-table th[scope=row]{position:sticky;left:0;z-index:1;background:var(--surface);white-space:normal;min-width:11rem;max-width:16rem}.table-wrap:has(>.pages-table){scroll-padding-inline-start:16rem}.pages-table thead th{vertical-align:bottom;min-width:5.5rem}.pages-table thead th:first-child{position:sticky;left:0;z-index:2;background:var(--surface)}
 `;

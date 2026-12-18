@@ -414,7 +414,7 @@ ${generatedSummary(view.model, view.interpretation.map((item) => `<li>${esc(item
 
 export const ALIGNMENT_STYLE = `
 .matrix th[scope=row]{font-weight:400;min-width:16rem;max-width:22rem;font-size:.875rem;line-height:1.35}
-.matrix .num{padding:.3rem .35rem}.matrix thead .num{font-size:.8rem}
+.matrix .num{padding:.3rem .35rem}.matrix thead .num{font-size:.8125rem}
 .matrix thead .count-head{vertical-align:bottom;line-height:1.15;min-width:4.5rem;white-space:nowrap}
 .matrix .oid{font-weight:600}
 tr.no-evidence>th[scope=row]{box-shadow:inset 4px 0 0 var(--look)}
@@ -422,12 +422,12 @@ tr.no-evidence>th[scope=row]{box-shadow:inset 4px 0 0 var(--look)}
 svg .taxo-dot{fill:var(--ink-2);stroke:var(--surface);stroke-width:1.5}svg .taxo-dot.second{opacity:.4}
 .view:has(input[name=taxonomy][value=bloom]:checked) .taxo:not([data-taxonomy=bloom]),.view:has(input[name=taxonomy][value=fink]:checked) .taxo:not([data-taxonomy=fink]),.view:has(input[name=taxonomy][value=gagne]:checked) .taxo:not([data-taxonomy=gagne]){display:none}
 .level-source{font-size:.75rem;color:var(--ink-2);margin-left:.25rem}.unclassified{color:var(--muted)}
-.level-review{margin-top:.2rem;color:var(--ink-2)}.level-review .generated{font-size:.75rem;margin-left:.25rem}.level-reason{font-size:.8rem;color:var(--ink-2)}
+.level-review{margin-top:.2rem;color:var(--ink-2)}.level-review .generated{font-size:.75rem;margin-left:.25rem}.level-reason{font-size:.8125rem;color:var(--ink-2)}
 svg .bloom-difference.connector{stroke:var(--muted);stroke-width:1.5;stroke-dasharray:3 2}
 svg .bloom-difference.reviewer{fill:var(--surface);stroke:var(--muted);stroke-width:1.5}
 svg .bloom-difference-label{font-size:11px;fill:var(--ink-2);paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}
 svg .bloom-difference-label .generated-word{font-size:10px;fill:var(--muted)}
-.matrix .group-also{display:block;font-size:.8rem;color:var(--ink-2);margin-top:.15rem;padding-left:2.4rem}.matrix .oid-ref{font-weight:600}
+.matrix .group-also{display:block;font-size:.8125rem;color:var(--ink-2);margin-top:.15rem;padding-left:2.4rem}.matrix .oid-ref{font-weight:600}
 .matrix .otext.clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .objective-groups tr.group-start>*{border-top:1px solid var(--axis)}
 .matrix th.check{font-size:.7rem;font-weight:400;color:var(--muted);padding:.3rem .15rem;writing-mode:vertical-rl;transform:rotate(180deg)}
@@ -442,7 +442,7 @@ svg .bloom-difference-label .generated-word{font-size:10px;fill:var(--muted)}
 svg .support{fill:var(--surface);stroke:var(--ink);stroke-width:1.5}
 svg .check-tick{fill:var(--accent)}
 .key.support-key{border-radius:50%;border:1.5px solid var(--ink);width:9px;height:9px}
-.levels th[scope=row],.levels th[scope=rowgroup]{min-width:0;font-size:.85rem;font-weight:400}
+.levels th[scope=row],.levels th[scope=rowgroup]{min-width:0;font-size:.875rem;font-weight:400}
 .levels th[scope=rowgroup]{font-weight:600;vertical-align:top}
 .levels .framework-start>*{border-top:1px solid var(--axis)}
 .levels td.cell{text-align:center;min-width:2.2rem}

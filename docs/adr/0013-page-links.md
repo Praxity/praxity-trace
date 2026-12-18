@@ -16,7 +16,7 @@ Pages (ADR 0012) holds every per-page count, but the other views showed page num
 - A page preview shown on keyboard focus never covers the focused link: it shrinks to the larger space above or below the link, and doesn't open when neither has room.
 - Chart marks stay out of focus order (ADR 0006) and keep only their hover preview. Rows of "Every block" are not links: on a long course that table would add hundreds of tab stops.
 - Source pointers such as `01-route.prax:8` stay text.
-- Page links and a Pages row's links are underlined, unlike the report's other links, because they sit among plain numbers and labels in tables, where an undecorated link can't be told from text.
+- Every link in the report's text, page links included, has a thin solid underline at rest, and a thicker, full-colour one on hover or keyboard focus, beside the focus ring. Links sit among plain numbers, labels and prose of the same colour, where an undecorated link can't be told from text. The contents rail is navigation and keeps no underline. A dotted underline marks a defined term, not a link.
 
 ## Consequences
 

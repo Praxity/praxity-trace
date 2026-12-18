@@ -160,5 +160,5 @@ export const EMPHASIS_STYLE = `
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (prefers-color-scheme:dark){.k-strong{background:#c3c2b7}.k-em{background:#9085e9}.k-mark{background:#0ca30c}.k-u{background:#22a6ae}.k-spanpraxitydoodle{background:#d55181}}
 .emphasis-spans{padding-left:1.5rem;max-width:60rem;list-style:none}.emphasis-spans li{margin:.35rem 0;overflow-wrap:anywhere}
-.emphasis-spans code{font-size:.8rem;color:var(--ink-2)}.xref{font-size:.8rem;color:var(--accent);font-weight:600}
+.emphasis-spans code{font-size:.8125rem;color:var(--ink-2)}.xref{font-size:.8125rem;color:var(--accent);font-weight:600}
 `;

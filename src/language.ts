@@ -851,9 +851,9 @@ section[aria-labelledby=language] td:nth-child(2),section[aria-labelledby=langua
 .sentence-structure thead th.num{max-width:none}
 .share{color:var(--ink-2)}
 .review-group>summary{font-weight:600}
-.review-lesson{margin:.75rem 0 .25rem;font-size:.9rem}.review{max-width:48rem;padding-left:1.4rem}.review li{margin-bottom:.5rem}
-.review code{font-size:.8rem;color:var(--ink-2)}.review q{display:block}
-.num-inline{color:var(--ink-2);font-size:.85rem;font-variant-numeric:tabular-nums}
+.review-lesson{margin:.75rem 0 .25rem;font-size:.875rem}.review{max-width:48rem;padding-left:1.4rem}.review li{margin-bottom:.5rem}
+.review code{font-size:.8125rem;color:var(--ink-2)}.review q{display:block}
+.num-inline{color:var(--ink-2);font-size:.875rem;font-variant-numeric:tabular-nums}
 .vocabulary td.bar-cell{min-width:12rem;white-space:nowrap}.vocabulary .bar-total{margin-left:.5rem;font-variant-numeric:tabular-nums}
 .vocabulary .rare-bar{display:inline-block;height:12px;background:var(--accent);vertical-align:middle;border-radius:0 2px 2px 0}
 .review mark{background:none;color:inherit;font-weight:700;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:2px}
