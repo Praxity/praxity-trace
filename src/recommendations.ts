@@ -131,7 +131,7 @@ export function renderRecommendations(view: RecommendationsView, titles: Map<str
 export const RECOMMENDATIONS_STYLE = `
 .recommendation-list{margin:0;padding-left:1.4rem;max-width:46rem;display:grid;gap:1rem}
 .recommendation-list li::marker{color:var(--ink-2);font-variant-numeric:tabular-nums}
-.recommendation-list strong{font-weight:600}.recommendation-list p{margin:.2rem 0 0;max-width:52ch;line-height:1.55;text-wrap:pretty}
+.recommendation-list strong{font-weight:600}.recommendation-list p{margin:.2rem 0 0;max-width:57ch;line-height:1.55;text-wrap:pretty}
 .refs{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.2rem .75rem;margin:.6rem 0 0;font-size:.875rem;line-height:1.45}
 .refs dt{color:var(--ink-2)}.refs dd{margin:0}
 .refs ul{display:flex;flex-wrap:wrap;gap:.15rem 1rem;margin:0;padding:0;list-style:none}.refs li{max-width:100%}
