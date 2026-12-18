@@ -7,7 +7,7 @@ import { isViewId, type ViewId } from "./guides.ts";
 import { presentViews } from "./sections.ts";
 import { type Course, courseHash } from "./inspect.ts";
 import { generated } from "./modes.ts";
-import { buildPlaces, esc, wheres } from "./places.ts";
+import { buildPlaces, esc, pageGroups } from "./places.ts";
 import type { Report } from "./report.ts";
 
 export const PROMPT_VERSION = "recommendations/5";
@@ -117,9 +117,9 @@ export function parseRecommendations(json: string, course: Course, report: Repor
 export function renderRecommendations(view: RecommendationsView, titles: Map<string, string>): string {
 	const items = view.items
 		.map((item) => {
-			const links = item.views.map((id) => `<a href="#view-${id}">${titles.get(id) ?? id}</a>`).join(", ");
-			const pages = item.refs.length ? `; pages ${wheres(view.places, item.refs)}` : "";
-			return `<li><strong>${esc(item.focus)}</strong><p>${esc(item.why)}</p><p class="file">See ${links}${pages}</p></li>`;
+			const sections = item.views.map((id) => `<li><a href="#view-${id === "page-review" ? "trace" : id}">${titles.get(id) ?? id}</a></li>`).join("");
+			const groups = pageGroups(view.places, item.refs).map((group) => `<li title="${esc(group.title)}">${group.links.join(" ")}</li>`).join("");
+			return `<li><strong>${esc(item.focus)}</strong><p>${esc(item.why)}</p><dl class="refs"><dt>Sections</dt><dd><ul>${sections}</ul></dd>${groups ? `<dt>Pages</dt><dd><ul class="pages">${groups}</ul></dd>` : ""}</dl></li>`;
 		})
 		.join("");
 	return `<section aria-labelledby="recommendations">
@@ -131,6 +131,9 @@ export function renderRecommendations(view: RecommendationsView, titles: Map<str
 export const RECOMMENDATIONS_STYLE = `
 .recommendation-list{margin:0;padding-left:1.4rem;max-width:46rem;display:grid;gap:1rem}
 .recommendation-list li::marker{color:var(--ink-2);font-variant-numeric:tabular-nums}
-.recommendation-list strong{font-weight:600}.recommendation-list p{margin:.2rem 0 0;line-height:1.55}
-.recommendation-list .file{font-size:.85rem;color:var(--ink-2)}
+.recommendation-list strong{font-weight:600}.recommendation-list p{margin:.2rem 0 0;max-width:57ch;line-height:1.55;text-wrap:pretty}
+.refs{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.2rem .75rem;margin:.6rem 0 0;font-size:.875rem;line-height:1.45}
+.refs dt{color:var(--ink-2)}.refs dd{margin:0}
+.refs ul{display:flex;flex-wrap:wrap;gap:.15rem 1rem;margin:0;padding:0;list-style:none}.refs li{max-width:100%}
+.refs .pages li{display:inline-flex;flex-wrap:wrap;gap:.15rem .75rem;font-variant-numeric:tabular-nums}
 `;

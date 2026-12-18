@@ -137,7 +137,7 @@ export function where(places: Places, ref: string): string {
 	return pageLink(pageKey(place.lesson, place.page), `${place.lessonTitle}, page ${place.page} · ${sourceOf(place)}`);
 }
 
-export function wheres(places: Places, refs: string[]): string {
+export function pageGroups(places: Places, refs: string[]): Array<{ title: string; links: string[] }> {
 	const byLesson = new Map<number, { title: string; pages: Set<number> }>();
 	for (const ref of refs) {
 		const place = places[ref];
@@ -148,9 +148,11 @@ export function wheres(places: Places, refs: string[]): string {
 	}
 	return [...byLesson]
 		.sort(([a], [b]) => a - b)
-		.map(([lesson, entry]) => `<span title="${esc(entry.title)}">${[...entry.pages].sort((a, b) => a - b).map((page) => pageLink(pageKey(lesson, page))).join(", ")}</span>`)
-		.join(", ");
+		.map(([lesson, entry]) => ({ title: entry.title, links: [...entry.pages].sort((a, b) => a - b).map((page) => pageLink(pageKey(lesson, page))) }));
 }
+
+export const wheres = (places: Places, refs: string[]): string =>
+	pageGroups(places, refs).map((group) => `<span title="${esc(group.title)}">${group.links.join(", ")}</span>`).join(", ");
 
 export function short(places: Places, ref: string): string {
 	const place = places[ref];

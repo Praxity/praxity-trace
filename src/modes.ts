@@ -172,6 +172,16 @@ ${lead}${chart === undefined ? `<div class="mode-table only">${table}</div>` : `
 </div>`;
 }
 
+export function emptyView(id: string, title: string, message: string): string {
+	drawn?.push({ title, level: 3, anchor: `view-${id}`, view: id });
+	return `<div class="view" id="view-${esc(id)}" data-view="${esc(id)}">
+<div class="view-head"><h3>${esc(title)}</h3></div>
+<p class="rule">${message}</p>
+</div>`;
+}
+
+export const notFound = (what: string, partial: boolean) => (partial ? `${what} in the text Trace could read (see <a href="#coverage">coverage note</a>).` : `${what}.`);
+
 function guide(id: string, readings: Reading[] = isViewId(id) ? GUIDES[id] : []): string {
 	return readings.length
 		? `<details class="method guide"><summary>What to look for</summary><dl class="readings">${readings.map((reading) => `<div${reading.mode ? ` data-guide-mode="${reading.mode}"` : ""}${reading.paceMode ? ` data-guide-pace="${reading.paceMode}"` : ""}><dt>${esc(reading.see)}</dt><dd>${esc(reading.could)}</dd></div>`).join("")}</dl></details>`
@@ -183,7 +193,7 @@ export function lessonVariants(lessons: number[], render: (lesson: number | null
 }
 
 export function legend(items: Array<[string, string]>, extra = ""): string {
-	return `<p class="legend">${items.map(([key, label]) => `<span class="legend-item"><span class="key ${esc(key)}"></span>${label}</span>`).join("")}${extra}</p>`;
+	return `<p class="legend">${items.map(([key, label]) => `<span class="legend-item"><span class="key ${esc(key)}"></span><span>${label}</span></span>`).join("")}${extra}</p>`;
 }
 
 export const MODES_ALL = segmented("mode-all", "Show every view as", [
@@ -280,8 +290,8 @@ export const MODES_STYLE = `
 .view:has(>.view-head .seg-mode input[value=chart]:checked)>.mode-table{display:none}
 .view:has(>.view-head .seg-mode input[value=table]:checked)>.mode-chart{display:none}
 .view:has(>.view-head .seg-mode input[value=chart]:checked) [data-guide-mode=table],.view:has(input[name=pace-view][value=page]:checked) [data-guide-pace=cumulative],.view:has(>.view-head .seg-mode input[value=table]:checked) [data-guide-pace=cumulative]{display:none}
-.legend-item{white-space:nowrap;display:inline-flex;align-items:center}
-.mode-narrow-note{display:none;color:var(--ink-2);font-size:.85rem}
+.legend-item{display:inline-flex;align-items:center}.legend-item>.key{flex:none}
+.mode-narrow-note{display:none;color:var(--ink-2);font-size:.875rem}
 @media (max-width:600px){.view>.mode-chart{display:none!important}.view>.mode-table{display:block!important}.view-head .seg-mode{display:none}.mode-narrow-note{display:block}.view [data-guide-mode=table]{display:block!important}.view [data-guide-pace=cumulative]{display:none!important}}
 /* Table reflow (reflowTables). Tables stack at the width where charts give way to tables: below it
    most tables' columns no longer fit, and WCAG 1.4.10 asks for no sideways scrolling at 320 CSS px.
@@ -315,7 +325,7 @@ table[role=table] .bar{display:none}
 .menu>summary{list-style:none;width:2rem;height:1.95rem}.menu>summary::-webkit-details-marker{display:none}
 .menu>summary.active{color:var(--accent);border-color:var(--accent)}
 .menu-panel{position:absolute;z-index:20;right:0;top:calc(100% + 4px);min-width:16rem;max-width:min(24rem,calc(100vw - 2rem));margin:0;padding:.5rem .75rem;display:grid;gap:.15rem;background:var(--surface);border:1px solid var(--axis);border-radius:8px;box-shadow:0 8px 24px rgb(0 0 0 / .12)}
-.menu-panel legend{float:left;width:100%;font-size:.8rem;color:var(--ink-2);margin-bottom:.25rem}
+.menu-panel legend{float:left;width:100%;font-size:.8125rem;color:var(--ink-2);margin-bottom:.25rem}
 .menu-panel label{display:flex;align-items:baseline;gap:.45rem;font-size:.875rem;cursor:pointer;padding:.15rem .25rem;border-radius:4px}
 .menu-panel label:hover{background:var(--plane)}.menu-note{color:var(--ink-2)}
 .lesson-variant[hidden]{display:none}

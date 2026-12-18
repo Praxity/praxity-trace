@@ -18,6 +18,14 @@ A reviewer level that differs from the listed one gets its own band right of the
 
 Ordered taxonomies read upward from the lowest level; Fink's dimensions are not a hierarchy. The solid dot stays at the listed level, the verb-list measurement; the open grey circle at the reviewer's level is an interpretation, joined to it and labelled where it sits.
 
+### `src/trace.ts`: `renderTrace` (wording counts)
+
+Pages' wording counts open to their sentences only in Table mode, because chart marks take no focus. A note in the lead, shown in both modes, tells chart readers to open a count in Table mode to see the sentences or words behind it.
+
+### `src/modes.ts`: `emptyView`
+
+Acronyms with no acronyms, and Emphasis with no emphasised phrase in any lesson, show their heading and one sentence, with no question, chart, table, method or guidance, because an empty table or a chart of zeros gives the designer nothing to compare (owner decision, 2026-12-17). The sentence separates three cases: a measured zero ("No acronyms found."), a zero from partial input ("No acronyms found in the text Trace could read", linking to the coverage note) and no text to check. A view with any result keeps both modes, including lessons with none beside lessons with some.
+
 ### `src/modes.ts`: `absence`
 
 Absence claims share one coverage qualifier in HTML, SVG labels and plain tooltips. Charts have role="img", so keep their labels noninteractive; the table supplies the coverage link.
@@ -51,6 +59,10 @@ The comment composer sits where the tooltip would; hovering marks behind it must
 `reportClient.setup` only adds an `aria-label` when the element has an explicit role or is one of its listed native elements. Other elements, including SVG shapes without a role, retain `data-tip` for tooltip and comment text. [WAI-ARIA 1.2, generic role](https://www.w3.org/TR/wai-aria-1.2/#generic) prohibits accessible names on generic containers; the SVG exclusion is Trace's implementation rule, not a blanket ARIA prohibition on SVG names.
 
 Keep focus listeners off SVG chart marks. Chromium's [`SVGGraphicsElement::SupportsFocus`](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/third_party/blink/renderer/core/svg/svg_graphics_element.h) makes a rendered graphics element focusable when `HasFocusEventListeners()` is true. [`SVGElement::HasFocusEventListeners`](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/third_party/blink/renderer/core/svg/svg_element.cc) checks focusin, focusout, focus and blur listeners. Marks retain pointer previews; Table mode supplies keyboard access to the same details, without adding chart marks to focus navigation. The existing "Chart Tab order and focus contrast" subtest in `test/report-accessibility.test.ts` checks Trace's resulting keyboard order. Focus moved by script after a click must not pop a tooltip.
+
+### `src/report.ts`: `STYLE` (contents rail)
+
+Above 800 px the contents rail opens into a panel on hover or focus. Each row keeps its height and right edge whether the panel is open or closed, and labels stay on one line, so opening the panel never moves the row under the pointer and a click lands on the row the pointer entered. At 800 px and narrower the contents are a grid at the report's text size that doesn't change on hover, focus or tap.
 
 ### `src/report.ts`: `sizeTables`
 

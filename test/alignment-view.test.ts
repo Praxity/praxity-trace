@@ -55,6 +55,7 @@ test("alignment evidence and Pages use one row per objective group", () => {
 	assert.match(html, /<th scope="col" class="check lesson-start"[^>]*>1.1<\/th>/);
 	assert.doesNotMatch(matrix, /tabindex="0"/);
 	assert.deepEqual(flowView(view).pairs.map((pair) => pair.objective), ["O1", "O9"]);
+	assert.match(html, /<span class="objective-id">O1, O5, O12<\/span> Objective O1; Objective O5; Objective O12<\/th>/);
 	const trace = traceView(course, anatomy(course).lessons, { alignment: view });
 	assert.deepEqual(trace.rows.filter((row) => row.group === "Objectives").map((row) => row.label), [
 		"O1, O5, O12 · Objective O1", "O9 · Objective O9",
@@ -149,8 +150,25 @@ test("activities end in the flow evidence column", () => {
 	const html = renderFlow(view);
 	assert.deepEqual(view.pairs.map((pair) => pair.status), ["untaught", "practised"]);
 	assert.doesNotMatch(html, /Activities →/);
-	assert.equal((html.match(/class="flow-instruction"/g) ?? []).length, 1);
+	assert.equal((html.match(/Knowledge checks → /g) ?? []).length, 1);
+	assert.equal((html.match(/data-node="s"/g) ?? []).length, 1);
 	assert.match(html, /min-width:960px/);
+	const chart = html.slice(html.indexOf('<div class="mode-chart">'), html.indexOf('<div class="mode-table">'));
+	const table = html.slice(html.indexOf('<div class="mode-table">'));
+	assert.match(chart, /<p class="rule">Select a label or band to highlight its paths\. Press Escape to clear\.<\/p>/);
+	assert.equal((html.match(/Select a /g) ?? []).length, 1, "The chart help appears only with the chart");
+	assert.match(table, /L3 Activities<\/td><td[^>]*>–<\/td>/, "An activity has no instruction timing");
+	assert.doesNotMatch(table, />Activity<\/td>/);
+	assert.match(table, /<span class="objective-id">O1<\/span> Objective O1<\/th>/, "The table names each objective once");
+});
+
+test("the flow of a review with no objectives stays empty", () => {
+	const empty = { model: "test", objectives: [], activities: [], checks: [], surveys: 0, blocks: 0, lessons: [], overlaps: [], interpretation: [], places: {} };
+	const view = flowView(empty);
+	assert.deepEqual(view, { objectives: [], evidence: [], pairs: [] });
+	assert.match(renderFlow(view), /0 objective groups/);
+	const one = flowView({ ...empty, objectives: [objectives[0]!], places: {} });
+	assert.equal(one.objectives[0]?.label, "O1 · Objective O1");
 });
 
 test("an objective the verb list cannot place takes the generated level, marked as generated", async () => {

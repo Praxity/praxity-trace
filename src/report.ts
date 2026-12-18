@@ -17,13 +17,13 @@ import { EMPHASIS_STYLE, type EmphasisView } from "./emphasis.ts";
 import { CONCEPTS_STYLE, type ConceptsView } from "./concepts-view.ts";
 import { TASKS_STYLE, type TasksView } from "./tasks.ts";
 import { FILTER_ALL, method, MODES_ALL, MODES_SCRIPT, MODES_STYLE, outline, sectionHead } from "./modes.ts";
-import { reviewStatus, SECTIONS, type Unavailable } from "./sections.ts";
+import { reviewStatus, SECTIONS } from "./sections.ts";
 import { SCROLL_HINT_SCRIPT, SCROLL_HINT_STYLE } from "./scrollhint.ts";
 import { COMMENTS_MARKUP, COMMENTS_SCRIPT, COMMENTS_STYLE } from "./comments.ts";
-import { THEME_HEAD_SCRIPT, THEME_SCRIPT, THEME_STYLE, THEME_SWITCH, themeable } from "./theme.ts";
+import { THEME_HEAD_SCRIPT, THEME_SCRIPT, THEME_BUTTON, THEME_STYLE, themeable } from "./theme.ts";
 import { type LessonAnatomy, type Rhythm, rhythm } from "./anatomy.ts";
 import { lessonTitle, pageKey, pageLink } from "./places.ts";
-import type { ItemCuesView } from "./item-cues.ts";
+import { probeInputLimit, type ItemCuesView } from "./item-cues.ts";
 
 export interface Report {
 	tool: { name: "Praxity Trace"; version: string };
@@ -85,7 +85,7 @@ export function buildReport(
 		language,
 		emphasis,
 		...models,
-		guides: { ...(models.tasks ? GUIDES : baseGuides), trace: traceGuides(traceReviews(trace)), "item-cues": itemCueGuides(models.itemCues) },
+		guides: { ...(models.tasks ? GUIDES : baseGuides), trace: traceGuides(traceReviews(trace)), "item-cues": itemCueGuides(models.itemCues, probeInputLimit(source)) },
 	};
 }
 
@@ -98,7 +98,7 @@ const STYLE = `
 *{box-sizing:border-box}
 html{scroll-padding-top:4.5rem}
 body{margin:0;background:var(--surface)}
-.viz-root{font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--surface);min-height:100vh;margin:0;padding:0}
+.viz-root{font:.9375rem/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--surface);min-height:100vh;margin:0;padding:0}
 .report-content{--space-1:.5rem;--space-2:.75rem;--space-3:1rem;--space-4:1.5rem;--space-5:2.25rem;--space-6:3rem;--space-7:4.5rem;min-width:0;max-width:78rem;margin:0 auto;padding:0 4rem 4rem 2.5rem}
 /* Top bar: the report's controls, always in reach. */
 .topbar{position:sticky;top:0;z-index:15;display:flex;align-items:center;justify-content:space-between;gap:1rem;height:3.5rem;padding:0 max(4rem,calc((100vw - 78rem)/2 + 4rem)) 0 max(2.5rem,calc((100vw - 78rem)/2 + 2.5rem));background:color-mix(in srgb,var(--surface) 90%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--grid)}
@@ -110,7 +110,7 @@ body{margin:0;background:var(--surface)}
 /* Report head */
 .report-head{padding:2.75rem 0 1.5rem}
 .report-content h1{font-size:1.875rem;line-height:1.2;font-weight:650;letter-spacing:-.015em;margin:0 0 .4rem}
-.meta{margin:0 0 1rem;color:var(--ink-2);font-size:.9rem}
+.meta{margin:0 0 1rem;color:var(--ink-2);font-size:.875rem}
 .lesson-key{display:flex;flex-wrap:wrap;gap:.35rem 1.25rem;margin:0;padding:0;list-style:none;font-size:.875rem;color:var(--ink-2)}
 .lesson-key li{display:flex;gap:.4rem}
 .report-head>.meta{margin:0}.report-head>:is(.lesson-key,.reviews){margin-top:1rem}.report-head>.reviews{max-width:46rem}
@@ -123,7 +123,7 @@ body{margin:0;background:var(--surface)}
 .report-content h3{font-size:1.125rem;line-height:1.3;font-weight:620;margin:0}
 .report-content .view-question{font-size:.9375rem}
 .report-content .chart-title{font-size:.9375rem;color:var(--ink-2);font-weight:600}
-.report-content .rule{max-width:46rem;margin:0;color:var(--ink-2);font-size:.9rem;line-height:1.55}
+.report-content .rule{max-width:46rem;margin:0;color:var(--ink-2);font-size:.875rem;line-height:1.55}
 .report-content :is(.section-head,.view,.method,.legend,.chart-title){margin:0}
 .report-content .section-head>.view-question,.report-content .section-head>h2+.rule{margin-block-start:var(--space-1)}
 .report-content .section-head>.view-question+.rule{margin-block-start:var(--space-2)}
@@ -143,20 +143,20 @@ body{margin:0;background:var(--surface)}
 .report-content .method > :not(summary){margin-block:0}
 .report-content .method > summary + *{margin-block-start:var(--space-1)}
 .meta,.file{color:var(--ink-2)}
-.file{display:block;font-size:.8rem;font-weight:400}
+.file{display:block;font-size:.8125rem;font-weight:400}
 code{font:.85em ui-monospace,SFMono-Regular,Menlo,monospace}
 abbr.defined{text-decoration:underline dotted var(--muted);text-underline-offset:.2em;cursor:help}
 /* Content-sized tables by default; prose-heavy tables use the available reading width.
    SVG charts keep their own dimensions and scaling. Mobile table rules below still take precedence. */
 :is(.objectives,.objective-groups,.evidence-table,.terms,.visuals){width:100%}
-.viz-root a{color:inherit;text-decoration:none}
-.viz-root a:hover{text-decoration:underline;text-underline-offset:.2em}
+.viz-root a{color:inherit;text-decoration-line:underline;text-decoration-style:solid;text-decoration-thickness:1px;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent);text-underline-offset:.2em;text-decoration-skip-ink:auto}
+.viz-root a:is(:hover,:focus-visible){text-decoration-thickness:2px;text-decoration-color:currentColor}
 .viz-root a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* Tables */
 :where(.viz-root) table{width:auto;max-width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.875rem}
 .report-content caption{text-align:left;font-size:.9375rem;font-weight:600;color:var(--ink-2);padding:0 0 var(--space-1)}
 th,td{padding:.45rem .7rem;border-bottom:1px solid var(--grid);text-align:left;vertical-align:top}
-thead th{vertical-align:bottom;color:var(--ink-2);font-size:.8rem;font-weight:600;line-height:1.25;border-bottom:1px solid var(--axis)}
+thead th{vertical-align:bottom;color:var(--ink-2);font-size:.8125rem;font-weight:600;line-height:1.25;border-bottom:1px solid var(--axis)}
 thead th.num{white-space:normal;max-width:7rem}
 tbody th{font-weight:500}
 tbody tr:hover>*{background:color-mix(in srgb,var(--plane) 70%,transparent)}
@@ -164,7 +164,6 @@ tbody tr[hidden]{display:none}
 .num{text-align:right}
 td.where{white-space:nowrap;color:var(--ink-2)}.channel{display:block;font-size:.75rem;color:var(--muted)}.see-also{display:block;font-size:.75rem;white-space:nowrap}
 :is(td,th) a[data-page]{display:inline-block;min-width:24px;min-height:24px;line-height:24px}
-.viz-root a[data-page],.viz-root .see-also a{text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent);text-underline-offset:.2em}
 tr[id]{scroll-margin-top:4.5rem}tbody tr:target>*,tbody tr:target>th[scope=row]{background:var(--grid)}
 .oid{display:inline-block;min-width:2.9rem;font-weight:650;font-variant-numeric:tabular-nums;color:var(--ink)}
 .group-member{display:grid;grid-template-columns:2.9rem minmax(0,1fr);align-items:baseline}.group-member .oid{min-width:0}
@@ -172,12 +171,12 @@ tr[id]{scroll-margin-top:4.5rem}tbody tr:target>*,tbody tr:target>th[scope=row]{
 .table-wrap,.scroll{overflow-x:auto;position:relative}
 .table-wrap.long-table{max-height:70vh;overflow-y:auto;border-bottom:1px solid var(--axis);scrollbar-gutter:stable}
 .sticky-table thead th,.long-table thead th{position:sticky;top:0;z-index:1;background:var(--surface);box-shadow:0 1px var(--axis)}
-.table-cue{margin:.2rem 0 .75rem;color:var(--ink-2);font-size:.8rem}
+.table-cue{margin:.2rem 0 .75rem;color:var(--ink-2);font-size:.8125rem}
 .viz-root p,.viz-root li,.viz-root summary{overflow-wrap:anywhere}
 .table-wrap:focus-visible,.scroll:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* Disclosures */
-.report-content .method>summary{font-size:.85rem}
-.report-content summary{cursor:pointer;color:var(--ink-2);font-size:.9rem;list-style:none;display:inline-flex;align-items:center;gap:.4rem;min-width:24px;min-height:24px}
+.report-content .method>summary{font-size:.875rem}
+.report-content summary{cursor:pointer;color:var(--ink-2);font-size:.875rem;list-style:none;display:inline-flex;align-items:center;gap:.4rem;min-width:24px;min-height:24px}
 .report-content summary::-webkit-details-marker{display:none}
 .report-content summary:not(.icon-button)::before{content:"";width:.4rem;height:.4rem;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform .12s;margin-right:.1rem}
 .report-content details[open]>summary:not(.icon-button)::before{transform:rotate(45deg)}
@@ -190,44 +189,45 @@ svg .grid{stroke:var(--grid)}svg .page{stroke:var(--axis)}
 svg .mark{fill:var(--ink-2)}svg .mark.check{fill:var(--accent)}svg .mark.activity{fill:none;stroke:var(--accent);stroke-width:2}
 svg [data-page]{pointer-events:all}svg .hit{fill:none;pointer-events:all}svg g:hover .hit{fill:var(--grid)}svg g:hover>.hit:has(~.crosshair){fill:none}
 svg .narration{fill:var(--ink-2)}svg .narration-estimated{fill:var(--ink-2);fill-opacity:.28;stroke:var(--ink-2);stroke-width:1}
-svg .reading{stroke:var(--accent);stroke-width:2}
+svg .reading{fill:var(--accent)}
 svg .cumulative-narration{fill:none;stroke:var(--ink);stroke-width:2}svg .cumulative-narration.estimated{stroke-dasharray:4 3}svg .cumulative-reading{fill:none;stroke:var(--accent);stroke-width:2}
 svg .bg{fill:var(--ink-2)}svg .bg.activity,svg .bg.check{fill:var(--accent)}svg .bg.l1{opacity:.35}svg .bg.l2{opacity:.55}svg .bg.l3{opacity:.78}svg .bg.l4{opacity:1}svg .bg.activity,svg .bg.check{opacity:1}
 .key.bg-key-1{background:var(--ink-2);opacity:.35}.key.bg-key-2{background:var(--ink-2);opacity:.55}.key.bg-key-3{background:var(--ink-2);opacity:.78}.key.bg-key-4{background:var(--ink-2)}
 .view:has(input[name=pace-view][value=page]:checked) .pace-mode[data-mode=cumulative],.view:has(input[name=pace-view][value=cumulative]:checked) .pace-mode[data-mode=page]{display:none}
-.legend{display:flex;flex-wrap:wrap;gap:.3rem 1.1rem;align-items:center;color:var(--ink-2);font-size:.825rem}
+.legend{display:flex;flex-wrap:wrap;gap:.3rem 1.1rem;align-items:center;color:var(--ink-2);font-size:.8125rem}
 .key{display:inline-block;width:11px;height:11px;margin-right:.4rem;vertical-align:-1px;border-radius:2px}
 .key.activity{border:2px solid var(--accent)}.key.check{background:var(--accent)}
 .key.narration{background:var(--ink-2)}.key.narration-estimated{border:1px solid var(--ink-2);background:color-mix(in srgb,var(--ink-2) 28%,transparent)}
-.key.reading{height:2px;background:var(--accent);vertical-align:3px;border-radius:0}
+.key.reading{background:var(--accent)}
 .key.cumulative-narration{height:2px;background:var(--ink);vertical-align:3px;border-radius:0}.key.cumulative-reading{height:2px;background:var(--accent);vertical-align:3px;border-radius:0}
-.interpretation{max-width:46rem;padding-left:1.1rem;font-size:.9rem}.interpretation li{margin:.4rem 0}.interpretation .file{display:inline;margin-left:.35rem}
+.interpretation{max-width:46rem;padding-left:1.1rem;font-size:.875rem}.interpretation li{margin:.4rem 0}.interpretation .file{display:inline;margin-left:.35rem}
 .generated-summary{margin:0;padding:var(--space-3) 1.25rem;border-left:3px solid var(--axis);background:color-mix(in srgb,var(--plane) 60%,transparent);border-radius:0 8px 8px 0;max-width:50rem}
 .report-content .generated-summary>.interpretation{margin:var(--space-2) 0 0}
 /* Contents rail */
 .views{position:fixed;z-index:14;right:max(.75rem,calc((100vw - 78rem)/2 + .75rem));top:5rem;width:2.25rem}
-.views ul{position:absolute;right:0;top:0;display:grid;gap:0;list-style:none;padding:.25rem 0;margin:0;max-height:calc(100vh - 6rem);overflow:auto;width:2.25rem}
+.views ul{position:absolute;right:0;top:0;display:grid;gap:0;list-style:none;padding:.25rem 0;margin:0;max-height:calc(100vh - 6rem);overflow:auto;width:2.25rem;border:1px solid transparent;border-radius:10px}
 .views li{margin:0}
-.views a{display:flex;justify-content:flex-end;align-items:center;gap:.6rem;min-height:24px;padding:0 .3rem;color:var(--ink);text-decoration:none;white-space:nowrap;border-radius:4px}
+.views a{display:flex;justify-content:flex-end;align-items:center;gap:.6rem;height:24px;padding:0 .3rem;color:var(--ink);text-decoration:none;white-space:nowrap;border-radius:4px}
 .views a::after{content:"";display:block;flex:none;width:1.1rem;height:2px;border-radius:1px;background:var(--rail)}
 .views a.sub::after{width:.55rem;opacity:.7}
 .views a[aria-current]::after{width:1.6rem;height:2px;background:var(--ink)}
 .views a.sub[aria-current]::after{width:1.1rem}
-.toc-label{display:none;min-width:0}
-.views:hover ul,.views:focus-within ul{width:min(19rem,calc(100vw - 2rem));padding:.5rem;background:var(--surface);border:1px solid var(--axis);border-radius:10px;box-shadow:0 10px 30px rgb(0 0 0 / .12)}
-.views:hover .toc-label,.views:focus-within .toc-label{display:block;font-size:.85rem}
+.toc-label{display:none;flex:1;min-width:0;font-size:.875rem;overflow:hidden;text-overflow:ellipsis}
+@media not all and (max-width:50rem){
+.views:hover ul,.views:focus-within ul{width:min(19rem,calc(100vw - 2rem));padding-left:.5rem;background:var(--surface);border-color:var(--axis);box-shadow:0 10px 30px rgb(0 0 0 / .12)}
+.views:hover .toc-label,.views:focus-within .toc-label{display:block}
 .views:hover a.sub .toc-label,.views:focus-within a.sub .toc-label{color:var(--ink-2);padding-left:.75rem}
-.views:hover a,.views:focus-within a{justify-content:space-between;white-space:normal;padding:.15rem .4rem}
+}
 .views a:hover,.views a:focus-visible{background:var(--plane);outline:none}
 .views a:focus-visible{box-shadow:inset 0 0 0 2px var(--accent)}
 [data-page]:focus-visible,[title]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* Tooltip card */
-.report-tip{position:fixed;z-index:60;max-width:min(24rem,calc(100vw - 1rem));max-height:calc(100vh - 1rem);overflow:auto;padding:.6rem .75rem;background:var(--surface);color:var(--ink);border:1px solid var(--axis);border-radius:8px;box-shadow:0 10px 30px rgb(0 0 0 / .14);font-size:.825rem;line-height:1.45;white-space:normal;pointer-events:auto}
+.report-tip{position:fixed;z-index:60;max-width:min(24rem,calc(100vw - 1rem));max-height:calc(100vh - 1rem);overflow:auto;padding:.6rem .75rem;background:var(--surface);color:var(--ink);border:1px solid var(--axis);border-radius:8px;box-shadow:0 10px 30px rgb(0 0 0 / .14);font-size:.8125rem;line-height:1.45;white-space:normal;pointer-events:auto}
 .report-tip[hidden]{display:none}
 .table-wrap th .sort{display:inline-grid;place-items:center;vertical-align:-3px;margin-left:.2rem;width:1.35rem;height:1.35rem;padding:0;border:0;border-radius:4px;background:none;color:var(--muted);cursor:pointer}
 .table-wrap th .sort:hover,.table-wrap th .sort.active{color:var(--ink);background:var(--plane)}
 .table-wrap th .sort:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.rhythm{display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:.5rem 2rem;max-width:46rem}
+.rhythm{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(16rem,100%),1fr));gap:.5rem 2rem;max-width:46rem}
 .rhythm-title{font-size:.875rem;font-weight:600;margin:0 0 .25rem}.rhythm ul{margin:0;padding:0;list-style:none;font-size:.875rem;font-variant-numeric:tabular-nums}.rhythm li{margin:.1rem 0}.rhythm li .file{display:inline;margin-left:.5rem}
 .report-tip strong{display:block;font-weight:600;margin-bottom:.2rem}
 .tip-facts{display:grid;grid-template-columns:auto 1fr;column-gap:.75rem;font-variant-numeric:tabular-nums}.tip-facts>div{display:contents}.tip-facts>.tip-line{display:block;grid-column:1/-1}.tip-facts span:first-child{color:var(--ink-2)}
@@ -236,9 +236,9 @@ svg .bg{fill:var(--ink-2)}svg .bg.activity,svg .bg.check{fill:var(--accent)}svg 
 .tip-preview h4{margin:.35rem 0 0;font-size:inherit;font-weight:600;color:var(--ink)}.tip-preview h4:first-child,.tip-preview p:first-child{margin-top:0}
 .tip-preview p{margin:.3rem 0 0}.tip-preview ul{margin:.25rem 0 0;padding-left:1.1rem}.tip-preview li{margin:.1rem 0}
 svg .crosshair{stroke:var(--ink-2);stroke-width:1;opacity:0;pointer-events:none}svg .crosshair-dot{opacity:0;pointer-events:none;stroke:var(--surface);stroke-width:1.5}svg g:hover>.crosshair,svg g:hover>.crosshair-dot{opacity:1}svg .crosshair-dot.narration{fill:var(--ink)}svg .crosshair-dot.reading{fill:var(--accent)}
-@media(max-width:50rem){.report-content{padding:0 1rem 3rem}.topbar{padding:0 1rem}.topbar-title .course{display:none}.views{position:static;width:auto;margin:1rem 0}.views ul,.views:hover ul,.views:focus-within ul{position:static;width:auto;max-height:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.25rem .75rem;padding:0;border:0;border-radius:0;box-shadow:none;background:none;overflow:visible}.views a{min-height:2rem;padding:.2rem;white-space:normal;justify-content:flex-start}.views li:has(a.sub){display:none}.views a::after{display:none}.toc-label{display:block}}
+@media(max-width:50rem){.report-content{padding:0 1rem 3rem}.topbar{padding:0 1rem}.topbar-title .course{display:none}.views{position:static;width:auto;margin:1rem 0}.views ul{position:static;width:auto;max-height:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.25rem .75rem;padding:0;border:0;border-radius:0;overflow:visible}.views a{height:auto;min-height:2rem;padding:.2rem;white-space:normal;justify-content:flex-start}.views li:has(a.sub){display:none}.views a::after{display:none}.toc-label{display:block;font-size:inherit;overflow:visible}}
 @media(max-width:34rem){.topbar-title .product{display:none}}
-footer{margin-top:4rem;padding-top:1rem;border-top:1px solid var(--grid);color:var(--muted);font-size:.8rem}
+footer{margin-top:4rem;padding-top:1rem;border-top:1px solid var(--grid);color:var(--muted);font-size:.8125rem}
 footer a{color:inherit}
 `;
 
@@ -394,8 +394,12 @@ document.addEventListener('click', event => {
   if (target?.matches('tr')) reveal(target);
 });
 const fromHash = () => {
-  const target = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+  const id = decodeURIComponent(location.hash.slice(1));
+  const moved = document.getElementById(id) ? '' : id === 'view-page-review' ? 'view-trace' : id.startsWith('page-review-') ? 'pages-' + id.slice('page-review-'.length) : '';
+  if (moved) history.replaceState(history.state, '', '#' + moved);
+  const target = id ? document.getElementById(moved || id) : null;
   if (target?.matches('tr')) reveal(target);
+  else if (moved) target?.scrollIntoView();
 };
 window.addEventListener('hashchange', fromHash);
 fromHash();
@@ -409,6 +413,18 @@ function currentSection() {
 document.addEventListener('scroll', currentSection, { passive: true });
 window.addEventListener('resize', currentSection);
 currentSection();
+document.addEventListener('toggle', event => {
+  const details = event.target as HTMLElement;
+  const wrap = details.closest<HTMLElement>('.table-wrap');
+  if (!details.matches('details.wording[open]') || !wrap || wrap.scrollWidth <= wrap.clientWidth) return;
+  const pad = 2.5 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const box = wrap.getBoundingClientRect();
+  const start = (details.closest('tr')?.querySelector('th[scope=row]')?.getBoundingClientRect().right ?? box.left) + pad;
+  const end = box.left + wrap.clientWidth - pad;
+  details.style.setProperty('--fit', `${end - start}px`);
+  const rect = details.getBoundingClientRect();
+  wrap.scrollLeft += rect.right > end ? Math.min(rect.right - end, rect.left - start) : Math.min(0, rect.left - start);
+}, true);
 function sizeTables() {
   document.querySelectorAll<HTMLElement>('.table-wrap').forEach(wrap => {
     wrap.classList.remove('long-table');
@@ -517,10 +533,9 @@ function expandedEvidence(report: Report): string {
 }
 
 function reviewsLine(report: Report): string {
-	const { ran, notRun, cantRun, doesNotApply } = reviewStatus(report);
+	const { ran, notRun, itemCues } = reviewStatus(report);
 	const names = (items: string[]) => items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : items[0] ?? "none";
-	const unavailable = (label: string, items: Unavailable[]) => items.map((item) => ` ${label}: ${esc(item.review)} (${esc(item.reason)}).${item.next ? ` ${item.next}` : ""}`).join("");
-	return `<p class="meta reviews"><strong>Reviews in this report.</strong> Ran: ${esc(names(ran))}.${notRun.length ? ` Not run: ${esc(names(notRun))}. Your AI assistant can run ${notRun.length > 1 ? "these" : "this"} with Trace.` : ""}${unavailable("Can't run", cantRun)}${unavailable("Doesn't apply", doesNotApply)}</p>`;
+	return `<p class="meta reviews"><strong>Reviews in this report.</strong> Ran: ${esc(names(ran))}.${notRun.length ? ` Not run: ${esc(names(notRun))}. Your AI assistant can run ${notRun.length > 1 ? "these" : "this"} with Trace.` : ""}${itemCues.lines.map((line, index) => ` ${esc(line)}${index === 0 && itemCues.seeCues ? ` See <a href="#item-cues">Item cues</a>.` : ""}`).join("")}</p>`;
 }
 
 function about(report: Report): string {
@@ -538,13 +553,13 @@ export function renderHtml(report: Report): string {
 		{ lesson: index + 1, lessonTitle: lesson.title, number: page.number, title: page.title, lines: page.preview?.lines ?? [], narrated: page.preview?.narrated ?? page.narrationSeconds > 0, checks: page.preview?.checks ?? 0, activities: page.preview?.activities ?? 0, unknownResponses: page.preview?.unknownResponses, partial: page.measurementStatus === "partial" },
 	])));
 	const { html: body, entries } = outline(() => `${SECTIONS.filter((section) => report.tasks || section.views[0]?.id !== "tasks").map((section) => section.render(report)).join("\n")}\n${about(report)}`);
-	const recommendations = report.recommendations ? `${renderRecommendations(report.recommendations, new Map(entries.flatMap((entry) => (entry.view ? [[entry.view, esc(entry.title)] as const] : []))))}\n` : "";
+	const recommendations = report.recommendations ? `${renderRecommendations(report.recommendations, new Map([["page-review", "Wording counts in Pages"], ...entries.flatMap((entry) => (entry.view ? [[entry.view, esc(entry.title)] as const] : []))]))}\n` : "";
 	const html = `<!doctype html>
 <html lang="${esc(report.course.locale)}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(report.course.title)} · Praxity Trace</title><script>${THEME_HEAD_SCRIPT}</script><style>${themeable(`${STYLE}${ALIGNMENT_STYLE}${CONCEPTS_STYLE}${LANGUAGE_STYLE}${EMPHASIS_STYLE}${TERMS_STYLE}${VISUALS_STYLE}${TRACE_STYLE}${FLOW_STYLE}${SPACING_STYLE}${AVAILABILITY_STYLE}${RECOMMENDATIONS_STYLE}${DISTINCTIONS_STYLE}${MODES_STYLE}${SCROLL_HINT_STYLE}${COMMENTS_STYLE}${report.tasks ? TASKS_STYLE : ""}`)}${THEME_STYLE}${report.source.projectionVersion === 2 ? `.source-evidence{max-width:46rem;overflow-wrap:anywhere}.source-evidence h3{font-size:1rem;margin:1rem 0 .25rem}.source-evidence ul{padding-left:1.25rem;margin:.25rem 0}.source-evidence li+li{margin-top:.5rem}` : ""}</style></head>
 <body><main class="viz-root">
-<header class="topbar"><p class="topbar-title"><span class="product">Praxity Trace</span><span class="course">${esc(report.course.title)}</span></p><div class="topbar-controls">${MODES_ALL}${FILTER_ALL}${THEME_SWITCH}${COMMENTS_MARKUP}</div></header>
+<header class="topbar"><p class="topbar-title"><span class="product">Praxity Trace</span><span class="course">${esc(report.course.title)}</span></p><div class="topbar-controls">${MODES_ALL}${FILTER_ALL}${THEME_BUTTON}${COMMENTS_MARKUP}</div></header>
 <!-- contents rail -->
 <div class="report-content">
 <div class="report-head">

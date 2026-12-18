@@ -7,21 +7,32 @@ import { courseHash, type Course, type TypedText } from "./inspect.ts";
 import { buildPlaces, indexCourse, pageKey, type Places } from "./places.ts";
 import { assessmentStem, oneLine, previewText, visibleText } from "./text.ts";
 
-export const PROMPT_VERSION = "item-cues/16";
+export const PROMPT_VERSION = "item-cues/17";
 export const PROBE_SETUP = {
 	inspect: "praxity inspect <course-folder> --schema 1 > course.json",
 	prepare: "praxity-trace prepare item-cues course.json --out <new-empty-folder>",
 };
 export const PROBE_JSON_ERROR = `Blind probes need Studio's inspect JSON. Run \`${PROBE_SETUP.inspect}\`, then \`${PROBE_SETUP.prepare}\`.`;
-export const PROBE_INPUT_ERROR = `${PROBE_JSON_ERROR} \`report\` still runs on HTML exports.`;
-const PROBE_KEYS_ERROR = "This inspect file has no answer keys. Update Studio, run the same inspect command again, and prepare from the new file.";
+const PROBE_INPUT_LIMITS = {
+	html: "Item-cue probes can't run on HTML exports. Scripted checks and other model views still work. For Studio courses, inspect with --schema 1.",
+	schema0: "Item-cue probes can't run on schema 0 inspect files, even with raw keys. Scripted checks and other model views still work. Update Studio and inspect with --schema 1.",
+	projection: "Item-cue probes can't run on schema 1 inspect files without projection 2 because question data may be incomplete. Scripted checks and other model views still work. Update Studio and inspect with --schema 1.",
+};
+export const PROBE_INPUT_ERROR = PROBE_INPUT_LIMITS.html;
+export function probeInputLimit(source: { schema?: unknown; projectionVersion?: unknown }): string | null {
+	if (source.schema === "praxity-html/0") return PROBE_INPUT_LIMITS.html;
+	if (source.schema === "praxity-inspect/0") return PROBE_INPUT_LIMITS.schema0;
+	if (source.schema === "praxity-inspect/1" && (source.projectionVersion === undefined || (typeof source.projectionVersion === "number" && source.projectionVersion < 2))) return PROBE_INPUT_LIMITS.projection;
+	return null;
+}
 export const BRACKET_REMEDY = "Remove the brackets or check this item by hand.";
 export class ProbeInputError extends Error {}
 
 export function requireProbeInput(input: unknown): void {
 	if (record(input) && input.schema === "praxity-html/0") throw new ProbeInputError(PROBE_INPUT_ERROR);
 	if (!record(input) || !["praxity-inspect/0", "praxity-inspect/1"].includes(input.schema as string)) throw new ProbeInputError(PROBE_JSON_ERROR);
-	if (input.schema === "praxity-inspect/0" || input.projectionVersion === undefined || (typeof input.projectionVersion === "number" && input.projectionVersion < 2)) throw new ProbeInputError(PROBE_KEYS_ERROR);
+	const limit = probeInputLimit(input);
+	if (limit) throw new ProbeInputError(limit);
 	if (input.projectionVersion !== 2) throw new ProbeInputError("This inspect file is newer than this Trace. Update Trace.");
 }
 const STOP = new Set("a an the and or but if then than that this these those as at by for from in into of on to with about after before during which what who how when where why is are was were be been being has have had do does did can could might will would should it its they their them he his she her you your we our one each some such more most best first directly following choose identify".split(" "));
@@ -244,18 +255,32 @@ export function englishEvidence(text: string): { words: number; evidence: number
 	return { words: words.length, evidence, conflicts: markers.filter(word => FOREIGN_ONLY.has(word) || markers.length > 1 || evidence === 0) };
 }
 
-const HOLD_DETAIL = "The masked probe cannot run until the course confirms its lessons are in English. Set the course language to English (locale: en in course.yaml) or the language of each lesson (lang: en in the lesson). Then ask your AI assistant to inspect the course again with a Studio version that reports lesson language, and to run the probes again.";
+const HOLD_DETAIL = "The masked probe runs on English lessons only. Confirm English only for lessons that are actually in English: set lang: en on each English lesson (or locale: en in course.yaml only if the whole course is English). Never change a non-English lesson's language to get a score. Then ask your AI assistant to inspect the course again with a Studio build that reports lesson language, and rerun the probe only for eligible English banks.";
+const DECLARED_LEAD = "This bank's lesson or course language is not English";
+const LISTED_LEAD = "Listed non-English or homograph words matched in this bank";
+const UNCONFIRMED_NOTE = "Lesson language not confirmed as English for";
+export const MASK_REASONS = { unconfirmed: "English not confirmed", declared: "declared non-English", listed: "listed-word hit", space: "masking limit" } as const;
+export function maskReasons(status: MaskUnavailable): string[] {
+	if (status.reason === "language-unconfirmed") return [MASK_REASONS.unconfirmed];
+	if (status.reason === "mask-space") return [MASK_REASONS.space];
+	if (status.reason !== "language") return [];
+	return ([[DECLARED_LEAD, MASK_REASONS.declared], [LISTED_LEAD, MASK_REASONS.listed], [UNCONFIRMED_NOTE, MASK_REASONS.unconfirmed]] as const).flatMap(([marker, label]) => status.detail.includes(marker) ? [label] : []);
+}
 function maskedLanguage(course: Course, items: CueItem[]): MaskEligibility {
-	const index = indexCourse(course), unknown: string[] = [], foreign: string[] = [], legacyForeign: string[] = [];
+	const index = indexCourse(course), unknown: string[] = [], declared: string[] = [], listed: string[] = [], legacyForeign: string[] = [];
 	for (const item of items) {
 		const lesson = course.lessons[index.block(item.ref)!.lessonNumber - 1]!, language = lesson.language;
 		if (lesson.lang !== undefined && !englishLocale(lesson.lang)) legacyForeign.push(item.ref);
 		if (!record(language) || typeof language.value !== "string" || !["lesson", "course"].includes(language.source as string)) { unknown.push(item.ref); continue; }
-		if (!englishLocale(language.value)) { foreign.push(item.ref); continue; }
+		if (!englishLocale(language.value)) { declared.push(item.ref); continue; }
 		const evidence = englishEvidence([item.stem, ...item.options].join(" "));
-		if (evidence.conflicts.length) foreign.push(`${item.ref} (words from another language: ${evidence.conflicts.join(", ")}; ${evidence.evidence} of ${evidence.words} words on the English list)`);
+		if (evidence.conflicts.length) listed.push(`${item.ref}: ${evidence.conflicts.join(", ")}, with ${evidence.evidence} of ${evidence.words} words on the English list`);
 	}
-	if (foreign.length) return { applies: false, reason: "language", detail: `The masked probe cannot run on the banks holding these items, which are in another language or contain its words: ${foreign.join("; ")}.${unknown.length ? ` Lesson language not confirmed as English for ${unknown.join(", ")}.` : ""} The course row has no masked score either.` };
+	if (declared.length || listed.length) return { applies: false, reason: "language", detail: [
+		...(declared.length ? [`${DECLARED_LEAD} (${declared.join(", ")}), so the masked probe does not apply. Never change a lesson's language to get a score; review this bank by hand.`] : []),
+		...(listed.length ? [`${LISTED_LEAD} (${listed.join("; ")}). Word hits do not prove language. Review this bank by hand, and do not edit question text just to pass masking.`] : []),
+		...(unknown.length ? [`${UNCONFIRMED_NOTE} ${unknown.join(", ")}.`] : []),
+	].join(" ") };
 	if (unknown.length || !items.length || course.schema !== "praxity-inspect/1" || course.projectionVersion !== 2) return { applies: false, reason: "language-unconfirmed", detail: HOLD_DETAIL + (legacyForeign.length ? ` These items are in lessons whose language is not English: ${legacyForeign.join(", ")}.` : "") };
 	return { applies: true, status: "not run" };
 }

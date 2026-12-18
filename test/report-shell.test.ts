@@ -122,7 +122,7 @@ test("contents rail lists every section and view drawn, each linking to one elem
 	for (const link of links) assert.equal(html.split(`id="${link}"`).length - 1, 1, link);
 	const positions = links.map((link) => html.indexOf(`id="${link}"`));
 	assert.deepEqual(positions, [...positions].sort((a, b) => a - b), "the rail follows page order");
-	const viewAnchors = presentViews(report).map((id) => html.match(new RegExp(`id="view-${id}"[^>]*>\\s*<div class="view-head"><h[23](?: id="([^"]+)")?`))?.[1] ?? `view-${id}`);
+	const viewAnchors = presentViews(report).filter((id) => id !== "page-review").map((id) => html.match(new RegExp(`id="view-${id}"[^>]*>\\s*<div class="view-head"><h[23](?: id="([^"]+)")?`))?.[1] ?? `view-${id}`);
 	assert.deepEqual(links.filter((link) => viewAnchors.includes(link)), viewAnchors);
 	assert.equal(links[0], "trace");
 	assert.doesNotMatch(nav, /Comments|Comment|comments-title/);
@@ -236,7 +236,7 @@ test("heading rows keep title, question and controls as direct siblings, with th
 
 test("legend items keep symbol and label together", async () => {
 	const { legend } = await import("../src/modes.ts");
-	assert.equal(legend([["t-check", "Knowledge check"]]), '<p class="legend"><span class="legend-item"><span class="key t-check"></span>Knowledge check</span></p>');
+	assert.equal(legend([["t-check", "Knowledge check"]]), '<p class="legend"><span class="legend-item"><span class="key t-check"></span><span>Knowledge check</span></span></p>');
 });
 
 test("an open question counts as an activity, not a knowledge check", async () => {
@@ -247,10 +247,10 @@ test("an open question counts as an activity, not a knowledge check", async () =
 	assert.equal(isKnowledgeCheck(block({ placeholder: "Your reflection" })), false);
 });
 
-test("dark styles apply for the Dark choice, or System on a dark system, never for Light", async () => {
-	const { THEME_STYLE, THEME_SWITCH, themeable } = await import("../src/theme.ts");
-	assert.match(THEME_SWITCH, /role="radiogroup" aria-label="Theme"/);
-	assert.match(THEME_SWITCH, /value="system" aria-label="Match the system theme" checked/);
+test("dark styles apply for a dark choice, or a dark system before any choice, never for a light choice", async () => {
+	const { THEME_STYLE, themeable } = await import("../src/theme.ts");
+	assert.match(html, /<button type="button" id="theme-toggle" class="icon-button" aria-label="Switch to dark mode" title="Switch to dark mode"><svg class="icon theme-moon"[^]*?<svg class="icon theme-sun"/);
+	assert.doesNotMatch(html, /name="theme"/);
 	assert.match(THEME_STYLE, /:root\[data-theme=dark\]\{color-scheme:dark\}/);
 	const css = themeable(".a{color:black}@media (prefers-color-scheme:dark){.a,.b svg{color:white}.c{fill:red}}.d{x:1}");
 	assert.equal(css, ".a{color:black}@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .a,:root:not([data-theme=light]) .b svg{color:white}:root:not([data-theme=light]) .c{fill:red}}:root[data-theme=dark] .a,:root[data-theme=dark] .b svg{color:white}:root[data-theme=dark] .c{fill:red}.d{x:1}");
@@ -291,7 +291,7 @@ test("the section list names every view once, and the report draws exactly the v
 	assert.deepEqual([...listed].sort(), [...VIEW_IDS].sort());
 	assert.equal(new Set(listed).size, listed.length);
 	const drawn = [...html.matchAll(/<div class="view" id="view-([a-z-]+)"/g)].map((match) => match[1]);
-	assert.deepEqual(drawn, presentViews(report));
+	assert.deepEqual(drawn, presentViews(report).filter((id) => id !== "page-review"));
 });
 
 test("Pages rows name their lessons, so the lesson filter can hide them", () => {
@@ -302,7 +302,9 @@ test("Pages rows name their lessons, so the lesson filter can hide them", () => 
 });
 
 test("every chart responds to the lesson filter: a per-lesson version or marks tagged with their lessons", () => {
-	const views = html.split('<div class="view" id="view-').slice(1);
+	const emphasised = structuredClone(course);
+	emphasised.lessons[0]!.pages[0]!.blocks.push({ id: "emphasis-chart", type: "text", line: 1, data: { content: "<strong>Bold</strong> text" } });
+	const views = (html + renderEmphasis(emphasisView(emphasised))).split('<div class="view" id="view-').slice(1);
 	let charts = 0;
 	for (const view of views) {
 		const id = view.slice(0, view.indexOf('"'));
@@ -343,7 +345,8 @@ test("without model reviews, views say what is empty and why, and questions prom
 	assert.match(html, /<p class="rule">This report has no concepts review and no objective groups from an alignment review, so Pages shows no new concepts or objectives\. Your AI assistant can run these reviews with Trace\.<\/p>/);
 	assert.match(html, /<p class="view-question">What is on each page\?<\/p>/);
 	const traceGuideTerms = (page: string) => [...page.slice(page.indexOf('id="trace"'), page.indexOf("</section>", page.indexOf('id="trace"'))).matchAll(/<dt>([^<]*)<\/dt>/g)].map((match) => match[1]);
-	assert.deepEqual(traceGuideTerms(html), ["Long runs of pages with no Practice or Review and summary mark"]);
+	const wording = ["A page with several wording counts at once", "Wording counts that come from a question", "Wording counts rising in later lessons"];
+	assert.deepEqual(traceGuideTerms(html), ["Long runs of pages with no Practice or Review and summary mark", ...wording]);
 	assert.match(html, /<p class="view-question">What does the course emphasise\?<\/p>/);
 	assert.match(html, /data-label="Glossary tooltip">No<\/td>/);
 	const refs = [1, 2, 3].map((lesson) => locateBlocks(course).find((block) => block.lessonNumber === lesson)!.ref);
@@ -356,11 +359,11 @@ test("without model reviews, views say what is empty and why, and questions prom
 	const visuals = visualsView(course, { model: "synthetic", opportunities: [{ ref: refs[0]!, channel: "screen", span: "Step one then step two", structure: "sequence", elements: ["One", "Two"], form: "Diagram", note: "Keep the order" }], interpretation: [] }, shape.lessons);
 	const conceptsOnly = renderHtml(buildReport(course.course, { schema: course.schema, studioVersion: course.studioVersion }, courseHash(course), shape, traceView(course, shape.lessons, { concepts }), languageView(course), emphasisView(course)));
 	assert.match(conceptsOnly, /<p class="rule">This report has no objective groups from an alignment review, so Pages shows no objectives\. Your AI assistant can run this review with Trace\.<\/p>/);
-	assert.deepEqual(traceGuideTerms(conceptsOnly), ["New concepts bunched on a few pages"]);
+	assert.deepEqual(traceGuideTerms(conceptsOnly), ["New concepts bunched on a few pages", ...wording]);
 	const reviewed = renderHtml({ ...buildReport(course.course, { schema: course.schema, studioVersion: course.studioVersion }, courseHash(course), shape, traceView(course, shape.lessons, { alignment, concepts }), languageView(course), emphasisView(course, concepts, alignment)), alignment, concepts, visuals });
 	assert.doesNotMatch(reviewed, /This report has no|columns? (are|is) empty in Table mode/);
 	assert.match(reviewed, /<p class="meta reviews"><strong>Reviews in this report\.<\/strong> Ran: Alignment, Concepts and Diagram opportunities\. Not run: Learner tasks, Terms and Confusable concepts\. Your AI assistant can run these with Trace\./);
-	assert.deepEqual(traceGuideTerms(reviewed), ["Objectives stated but never practised or checked", "Long stretches of instruction with no activity or check", "New concepts bunched on a few pages"]);
+	assert.deepEqual(traceGuideTerms(reviewed), ["Objectives stated but never practised or checked", "Long stretches of instruction with no activity or check", "New concepts bunched on a few pages", ...wording]);
 	assert.match(reviewed, /<p class="view-question">What is on each page, and where is each objective stated, taught, practised and checked\?<\/p>/);
 	assert.match(reviewed, /<p class="view-question">What does the course emphasise, and where could a diagram carry the text\?<\/p>/);
 });
@@ -384,7 +387,9 @@ test("every view's data rows and list items carry explicit lesson information", 
 	const concepts = conceptsView(course, { model: "synthetic", concepts: refs.map((ref, i) => ({ id: `C${i}`, name: `Idea ${i}`, prerequisites: i ? ["C0"] : [], occurrences: [{ ref, role: "defined" }] })), interpretation: [] });
 	const terms = termsView(course, { model: "synthetic", flags: refs.map((ref) => ({ ref, channel: "screen", kind: "term", span: "Idea", note: "Needs a definition", explainedAt: null })), interpretation: [] });
 	const visuals = visualsView(course, { model: "synthetic", opportunities: [{ ref: refs[0]!, channel: "screen", span: "Step one then step two", structure: "sequence", elements: ["One", "Two"], form: "Diagram", note: "Keep the order" }], interpretation: [] }, shape.lessons);
-	const allViews = { ...report, alignment, concepts, terms, visuals, spacing: spacingView(concepts, shape.lessons), availability: availabilityView(course, alignment, shape.lessons), distinctions: { model: "synthetic", pairs: [{ a: "One", b: "Two", why: "Similar words", stated: [refs[0]!], contrasted: [refs[2]!], checked: [] }], places: terms.places, interpretation: [] } };
+	const emphasised = structuredClone(course);
+	emphasised.lessons[0]!.pages[0]!.blocks.push({ id: "emphasis-rows", type: "text", line: 1, data: { content: "<strong>Bold</strong> text" } });
+	const allViews = { ...report, emphasis: emphasisView(emphasised), alignment, concepts, terms, visuals, spacing: spacingView(concepts, shape.lessons), availability: availabilityView(course, alignment, shape.lessons), distinctions: { model: "synthetic", pairs: [{ a: "One", b: "Two", why: "Similar words", stated: [refs[0]!], contrasted: [refs[2]!], checked: [] }], places: terms.places, interpretation: [] } };
 	const seen = new Set<string>();
 	let rows = 0;
 	type Node = import("parse5").DefaultTreeAdapterMap["node"];
@@ -404,7 +409,7 @@ test("every view's data rows and list items carry explicit lesson information", 
 	}
 	walk(parse(renderHtml(allViews)));
 	assert.ok(rows > 100);
-	for (const id of presentViews(allViews)) assert.ok(seen.has(id), `${id} was not exercised`);
+	for (const id of presentViews(allViews).filter((id) => id !== "page-review")) assert.ok(seen.has(id), `${id} was not exercised`);
 });
 
 test("course and model text cannot add markup or script to report.html", async () => {
@@ -445,7 +450,7 @@ test("the head keeps one meta line and the reviews in this report, and About thi
 	const head = page.slice(page.indexOf('<div class="report-head">'), page.indexOf("</div>", page.indexOf('<div class="report-head">')));
 	assert.equal([...head.matchAll(/<p class="meta">/g)].length, 2);
 	assert.match(head, /<p class="meta">9 lessons, 37 pages\. Page numbers read lesson\.page: 3\.9 is lesson 3, page 9\.<\/p>\n<p class="meta">Word counts, block counts and times can be low, for the reasons in the <a href="#coverage">coverage note<\/a>\.<\/p>/);
-	assert.match(head, /<p class="meta reviews"><strong>Reviews in this report\.<\/strong> Ran: none\. Not run: Alignment, Learner tasks, Concepts, Terms, Diagram opportunities and Confusable concepts\. Your AI assistant can run these with Trace\. Can't run: Masked item-cue probe \(English not confirmed\)\. See <a href="#item-cues">Item cues<\/a> for what to change\.<\/p>/);
+	assert.match(head, /<p class="meta reviews"><strong>Reviews in this report\.<\/strong> Ran: none\. Not run: Alignment, Learner tasks, Concepts, Terms, Diagram opportunities and Confusable concepts\. Your AI assistant can run these with Trace\. Masked probe unavailable on all 8 banks \(English not confirmed\)\. See <a href="#item-cues">Item cues<\/a>\.<\/p>/);
 	assert.doesNotMatch(head, /Coverage note|Read from Studio|source-evidence/);
 	const about = page.slice(page.indexOf('<section class="about" aria-labelledby="about">'));
 	assert.equal(page.lastIndexOf("<section"), page.indexOf('<section class="about" aria-labelledby="about">'), "About this report is the last section");
@@ -460,6 +465,6 @@ test("the head keeps one meta line and the reviews in this report, and About thi
 	const exported = join(directory, "html");
 	assert.equal(spawnSync(process.execPath, ["src/cli.ts", "report", "test/fixtures/html/studio", "--out", exported], { encoding: "utf8" }).status, 0);
 	const fromHtml = readFileSync(join(exported, "report.html"), "utf8");
-	assert.match(fromHtml, / Can't run: Item-cue probes \(this report was built from an HTML export\)\. Ask your AI assistant to build the report from Studio's inspect file\.<\/p>/);
+	assert.match(fromHtml, / Item-cue probes can&#39;t run on HTML exports\. Scripted checks and other model views still work\. For Studio courses, inspect with --schema 1\.<\/p>/);
 	assert.match(fromHtml, /<p class="meta">Read from an HTML export, course revision <code>/);
 });

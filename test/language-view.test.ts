@@ -374,7 +374,7 @@ test("Lantern Marsh transcript rows appear in every language table and in the se
 	]);
 	assert.doesNotMatch(chart, /<circle class="sentence transcript"/);
 	assert.match(lessonFour[2]!, /<title>Median 5 words<\/title>/);
-	assert.match(rendered, /<span class="key sentence-transcript"><\/span>Transcript<\/span>/);
+	assert.match(rendered, /<span class="key sentence-transcript"><\/span><span>Transcript<\/span><\/span>/);
 	assert.match(LANGUAGE_STYLE, /svg \.sentence\.transcript\{fill:var\(--ink\)\}/);
 	assert.match(LANGUAGE_STYLE, /\.key\.sentence-transcript\{background:var\(--ink\);width:7px;height:7px\}/);
 	assert.doesNotMatch(LANGUAGE_STYLE.split("\n").flatMap((line) => line.split("}")).filter((rule) => rule.includes("transcript")).join("}"), /--look|--accent/);
@@ -387,11 +387,13 @@ test("Lantern Marsh transcript rows appear in every language table and in the se
 		"across all on-screen, narration and transcript sentences.",
 		"When two channels on the same page have identical text, the sentence appears once.",
 		"3.9.n2 the second narration sentence and 3.9.t2 the second transcript sentence. Each list holds the lesson's on-screen, narration and transcript sentences together, so its count is the total of the lesson's rows.",
-		"on screen, in tooltips, in narration and in transcripts.",
 		"How long are the sentences, on screen, in narration and in transcripts?",
 		"</svg> by mark area</span>",
 	]) assert.ok(rendered.includes(text), text);
 	assert.doesNotMatch(rendered, /on screen and in narration\?|dot area/);
+	const withAcronym = JSON.parse(readFileSync(new URL("./fixtures/lantern-marsh/inspect.json", import.meta.url), "utf8"));
+	withAcronym.lessons[0].pages[0].blocks[1].texts[0].value += "<p>Ask the PSV keeper.</p>";
+	assert.ok(renderWords(languageView(parseCourse(JSON.stringify(withAcronym)))).includes("on screen, in tooltips, in narration and in transcripts."));
 });
 
 test("transcript sentences carry t ids and the media block as their source pointer in review lists, rare words and acronyms", () => {
@@ -454,7 +456,7 @@ test("nonblank transcript text without a sentence still adds an empty transcript
 	const chart = rendered.split('aria-label="Sentence lengths by lesson"')[1]!.split("</svg>")[0]!;
 	assert.match(chart, /height="568"/);
 	assert.doesNotMatch(chart, /<rect class="sentence/);
-	assert.match(rendered, /<span class="key sentence-transcript"><\/span>Transcript<\/span>/);
+	assert.match(rendered, /<span class="key sentence-transcript"><\/span><span>Transcript<\/span><\/span>/);
 });
 
 test("HTML transcript paragraphs end sentences without punctuation", () => {
@@ -474,7 +476,7 @@ test("plain transcript angle brackets stay literal words in counts and source-po
 	assert.match(renderSentences(measured), /<li id="4\.2\.t1" data-lesson="4"><q>The &#60;signal&#62; <mark>was<\/mark> <mark>shown<\/mark>\.<\/q>/);
 });
 
-test("sentences to review by page count long sentences, possible passives in prose and questions, and rare words first shown on screen without a tooltip", () => {
+test("page wording counts cover long sentences, possible passives in prose and questions, and rare words first shown on screen without a tooltip", () => {
 	const short = Array.from({ length: 10 }, (_, i) => `<p>Staff open form ${i} today.</p>`).join("");
 	const long = "<p>When the regional office receives the signed request from the applicant it checks every attached document against the published list and then the complete file is sent to the review team for a decision within ten working days.</p>";
 	const build = (withCheck: boolean, locale = "en") => parseCourse(JSON.stringify({
@@ -503,15 +505,8 @@ test("sentences to review by page count long sentences, possible passives in pro
 	assert.deepEqual([wrap!.ref, wrap!.words], [null, 0]);
 	assert.deepEqual(measured.lessons, languageView(build(false)).lessons);
 	const rendered = renderSentences(measured);
-	const rows = [["Opening forms", "1.1", "103", "1", "2", "2", "0"], ["Check", "1.2", "13", "0", "1", "0", "1"], ["Wrap-up", "1.3", "0", "0", "0", "0", "0"]];
-	assert.deepEqual(lessonRows(rendered, "Sentences to review by page", 1), rows);
-	assert.equal(renderSentences(JSON.parse(JSON.stringify(measured))), rendered);
-	assert.match(rendered, /Highest on one page: 1 long sentence on Opening forms, 2 possible passive patterns on Opening forms and 2 rare words without a tooltip on Opening forms\./);
-	assert.match(rendered, /<title>Opening forms: 1 long sentence<\/title>/);
-	assert.match(rendered, /<li data-lesson="1" data-sentence="1\.2\.q1"><q>Which form was signed by the manager\?<\/q> <span class="file"><code>1\.2\.q1<\/code> · possible passive · question · <span data-ref="[^"]+"><a href="#pages-1\.2" data-page="1\.2" title="[^"]*lesson-1\.prax:\d+"/);
-	assert.match(rendered, /<tr id="page-review-1\.3" [^>]*>[\s\S]*?<td class="where" data-sort="3"[^>]*><a href="#pages-1\.3" data-page="1\.3">1\.3<\/a><\/td>/);
-	assert.match(rendered, /<td class="where" data-sort="1"[^>]*><span data-ref="[^"]+"><a href="#pages-1\.1" data-page="1\.1"/);
-	assert.match(rendered, /<title>Opening forms: 2 possible passive patterns<\/title>/);
+	assert.doesNotMatch(rendered, /data-view="page-review"|Sentences to review by page/);
+	assert.match(rendered, /The wording counts in Pages are the exception: they also count question and option text\./);
 	const french = languageView(build(true, "fr"));
 	assert.equal(french.pages, null);
 	assert.doesNotMatch(renderSentences(french), /data-view="page-review"/);

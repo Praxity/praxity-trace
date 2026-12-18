@@ -5,7 +5,7 @@ import { decodeAngles, visibleStrings } from "./text.ts";
 import type { ConceptsView } from "./concepts-view.ts";
 import type { Course } from "./inspect.ts";
 import { buildPlaces, esc, isCreditPage, locateBlocks, type Places, where } from "./places.ts";
-import { legend, method, viewBlock } from "./modes.ts";
+import { emptyView, legend, method, notFound, viewBlock } from "./modes.ts";
 
 export const KINDS = ["strong", "em", "mark", "u", "span.praxity-doodle"] as const;
 export type EmphasisKind = (typeof KINDS)[number];
@@ -118,7 +118,8 @@ export function emphasisView(course: Course, concepts?: ConceptsView, alignment?
 const KIND_LABEL: Record<EmphasisKind, string> = { strong: "Bold", em: "Italic", mark: "Highlight", u: "Underline", "span.praxity-doodle": "Doodle" };
 const tagLabel = (kind: EmphasisKind) => KIND_LABEL[kind];
 
-export function renderEmphasis(view: EmphasisView): string {
+export function renderEmphasis(view: EmphasisView, partial = false): string {
+	if (!view.spans.length) return emptyView("emphasis", "Emphasis", view.lessons.every((lesson) => !lesson.screenWords) ? "Trace found no on-screen text to check for emphasis." : notFound("No emphasised text found", partial));
 	const used = KINDS.filter((kind) => view.lessons.some((lesson) => lesson.counts[kind] > 0));
 	const total = (lesson: EmphasisView["lessons"][number]) => used.reduce((sum, kind) => sum + lesson.counts[kind], 0);
 	const most = Math.max(1, ...view.lessons.map(total));
@@ -159,5 +160,5 @@ export const EMPHASIS_STYLE = `
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (prefers-color-scheme:dark){.k-strong{background:#c3c2b7}.k-em{background:#9085e9}.k-mark{background:#0ca30c}.k-u{background:#22a6ae}.k-spanpraxitydoodle{background:#d55181}}
 .emphasis-spans{padding-left:1.5rem;max-width:60rem;list-style:none}.emphasis-spans li{margin:.35rem 0;overflow-wrap:anywhere}
-.emphasis-spans code{font-size:.8rem;color:var(--ink-2)}.xref{font-size:.8rem;color:var(--accent);font-weight:600}
+.emphasis-spans code{font-size:.8125rem;color:var(--ink-2)}.xref{font-size:.8125rem;color:var(--accent);font-weight:600}
 `;

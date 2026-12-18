@@ -83,7 +83,7 @@ One chart or table answering one design question. Structure contains Anatomy and
 _Avoid_: dashboard, widget
 
 **Pages**:
-The view with one row per page in Table mode and one column per page in Chart mode. It gathers each page's role, words, estimated time, blocks by what learners do, the three counts from Sentences to review by page and the item-cue counts. A cell is a number when measured, empty when the count doesn't apply to the page, and "Not checked" with a reason when the rule couldn't run.
+The view with one row per page in Table mode and one column per page in Chart mode. It gathers each page's role, words, estimated time, blocks by what learners do, three wording counts (long sentences, possible passive patterns and rare words without a tooltip) and the item-cue counts. In Table mode a wording count above zero opens to list the sentences or words behind it. A cell is a number when measured, empty when the count doesn't apply to the page, and "Not checked" with a reason when the rule couldn't run.
 _Avoid_: Course trace, page summary
 
 **Mark**:
@@ -100,7 +100,7 @@ _Avoid_: packet, request
 One interpretation returned in a bundle's answer, tied to source pointers and the course hash.
 
 **Reviews in this report**:
-The line in the report head that lists the model reviews that ran and labels each one that didn't: Not run (your AI assistant can run it), Can't run (with the reason and what to change) or Doesn't apply (the course has nothing for it to review, such as no choice questions).
+The line in the report head that lists the model reviews that ran and those not run (your AI assistant can run them), then the item-cue probes' status: how many banks the masked probe scored, can still run or can't run and why, any diagnostics run, or why the probes can't run on this input or don't apply.
 
 **About this report**:
 The report's last section: the coverage note, the media files, assessment groups and narration recordings, and the Studio version and course revision Trace read.
