@@ -1,4 +1,4 @@
-import { typedLimits, type TypedMedia, type TypedNarration, type TypedAssessmentGroup, type SourceLocation } from "./inspect.ts";
+import { TYPED_LIMITS, type TypedMedia, type TypedNarration, type TypedAssessmentGroup, type SourceLocation } from "./inspect.ts";
 import { formattedText } from "./text.ts";
 import { inlineClient } from "./client.ts";
 import packageJson from "../package.json" with { type: "json" };
@@ -66,7 +66,7 @@ export function buildReport(
 	models: ModelViews = {},
 ): Report {
 	return {
-		...(source.schema === "praxity-inspect/1" ? { coverage: { status: "partial" as const, limitations: typedLimits(source.projectionVersion) } } : {}),
+		...(source.schema === "praxity-inspect/1" ? { coverage: { status: "partial" as const, limitations: TYPED_LIMITS } } : {}),
 		tool: { name: "Praxity Trace", version: packageJson.version },
 		courseHash,
 		source,
@@ -494,31 +494,19 @@ const MEDIA_STATUS: Record<NonNullable<TypedMedia["source"]>["availability"], st
 
 function coverageNote(report: Report): string {
 	const wpm = Math.round(report.speakingWpm);
-	const expanded = report.source.projectionVersion === 2;
-	const lead = expanded
-		? "Correct answers, scoring and media files come from the course source. Trace cannot read the text of some block types, so word counts, block counts and reading times can be low. It cannot tell how long audio and video play, so narration time is estimated from scripts and course time leaves out playback."
-		: "Studio gave Trace the text of some block types only, and no correct answers, scoring, media details or audio lengths. Word counts, block counts and reading times can be low, activities and knowledge checks are not told apart, and narration and course times are estimates.";
-	const limits = expanded
-		? [
-			"Blocks of unsupported types may hold more text or media. Trace does not count them, and reading and course time leave them out.",
-			"Correct answers and scoring come from the course and lesson files, with their defaults applied. Scoring set in Studio's workspace settings is not included. For open questions and unsupported question types, whether an answer is right stays unknown.",
-			"Trace knows each media file's source and whether the file is present. It does not read remote files or caption tracks, and course time leaves out audio and video playback.",
-			`Narration time is estimated from each script at ${wpm} words per minute. Studio's recorded narration times, listed under Media files, assessment groups and narration recordings, are not used. Each marks where Studio's match of the audio to its script ended, not the length of the audio file, so Trace uses it neither for narration time nor to measure speaking rate.`,
-			"Disabled narration scripts, and scripts not linked to a block or page, are not counted as narration.",
-			"Feedback, glossary definitions, alt text and transcripts are counted apart from on-screen text. Transcripts add no narration or playback time.",
-		]
-		: [
-			"Blocks of unsupported types may hold more text or media. Trace does not count them, and reading and course time leave them out.",
-			"Correct answers and scoring are unknown, so Trace does not sort assessments into activities and knowledge checks.",
-			"Media details and audio lengths are unknown, and course time leaves out media playback.",
-			`Narration time is estimated at ${wpm} words per minute from enabled scripts linked to a block or page. Disabled scripts and scripts not linked to any block or page are left out.`,
-			"Feedback is counted apart from on-screen text.",
-		];
+	const lead = "Correct answers, scoring and media files come from the course source. Trace cannot read the text of some block types, so word counts, block counts and reading times can be low. It cannot tell how long audio and video play, so narration time is estimated from scripts and course time leaves out playback.";
+	const limits = [
+		"Blocks of unsupported types may hold more text or media. Trace does not count them, and reading and course time leave them out.",
+		"Correct answers and scoring come from the course and lesson files, with their defaults applied. Scoring set in Studio's workspace settings is not included. For open questions and unsupported question types, whether an answer is right stays unknown.",
+		"Trace knows each media file's source and whether the file is present. It does not read remote files or caption tracks, and course time leaves out audio and video playback.",
+		`Narration time is estimated from each script at ${wpm} words per minute. Studio's recorded narration times, listed under Media files, assessment groups and narration recordings, are not used. Each marks where Studio's match of the audio to its script ended, not the length of the audio file, so Trace uses it neither for narration time nor to measure speaking rate.`,
+		"Disabled narration scripts, and scripts not linked to a block or page, are not counted as narration.",
+		"Feedback, glossary definitions, alt text and transcripts are counted apart from on-screen text. Transcripts add no narration or playback time.",
+	];
 	return `<div id="coverage"><p class="rule"><strong>Coverage note.</strong> ${lead}</p>${method(`<ul class="rule">${limits.map(item => `<li>${esc(item)}</li>`).join("")}</ul>`, "What Trace reads, leaves out and estimates")}</div>`;
 }
 
 function expandedEvidence(report: Report): string {
-	if (report.source.projectionVersion !== 2) return "";
 	const media = report.source.mediaInventory ?? [];
 	const groups = report.source.assessmentGroups ?? [];
 	const unlinked = report.source.unlinkedNarration ?? [];
@@ -541,7 +529,7 @@ function reviewsLine(report: Report): string {
 function about(report: Report): string {
 	return `<section class="about" aria-labelledby="about">
 ${sectionHead("about", "About this report", "What did Trace read, and what did it leave out?")}
-${report.coverage ? coverageNote(report) : ""}${report.source.projectionVersion === 2 ? expandedEvidence(report) : ""}
+${report.coverage ? `${coverageNote(report)}${expandedEvidence(report)}` : ""}
 <p class="meta">Read from ${report.source.schema === "praxity-html/0" ? "an HTML export" : `Studio ${esc(report.source.studioVersion)}`}, course revision <code>${report.courseHash.slice(0, 12)}</code>.</p>
 </section>`;
 }

@@ -16,13 +16,11 @@ export const PROBE_JSON_ERROR = `Blind probes need Studio's inspect JSON. Run \`
 const PROBE_INPUT_LIMITS = {
 	html: "Item-cue probes can't run on HTML exports. Scripted checks and other model views still work. For Studio courses, inspect with --schema 1.",
 	schema0: "Item-cue probes can't run on schema 0 inspect files, even with raw keys. Scripted checks and other model views still work. Update Studio and inspect with --schema 1.",
-	projection: "Item-cue probes can't run on schema 1 inspect files without projection 2 because question data may be incomplete. Scripted checks and other model views still work. Update Studio and inspect with --schema 1.",
 };
 export const PROBE_INPUT_ERROR = PROBE_INPUT_LIMITS.html;
-export function probeInputLimit(source: { schema?: unknown; projectionVersion?: unknown }): string | null {
+export function probeInputLimit(source: { schema?: unknown }): string | null {
 	if (source.schema === "praxity-html/0") return PROBE_INPUT_LIMITS.html;
 	if (source.schema === "praxity-inspect/0") return PROBE_INPUT_LIMITS.schema0;
-	if (source.schema === "praxity-inspect/1" && (source.projectionVersion === undefined || (typeof source.projectionVersion === "number" && source.projectionVersion < 2))) return PROBE_INPUT_LIMITS.projection;
 	return null;
 }
 export const BRACKET_REMEDY = "Remove the brackets or check this item by hand.";
@@ -33,7 +31,7 @@ export function requireProbeInput(input: unknown): void {
 	if (!record(input) || !["praxity-inspect/0", "praxity-inspect/1"].includes(input.schema as string)) throw new ProbeInputError(PROBE_JSON_ERROR);
 	const limit = probeInputLimit(input);
 	if (limit) throw new ProbeInputError(limit);
-	if (input.projectionVersion !== 2) throw new ProbeInputError("This inspect file is newer than this Trace. Update Trace.");
+	if (input.projectionVersion !== 2) throw new ProbeInputError(Number(input.projectionVersion) > 2 ? "This inspect file is newer than this Trace. Update Trace." : PROBE_JSON_ERROR);
 }
 const STOP = new Set("a an the and or but if then than that this these those as at by for from in into of on to with about after before during which what who how when where why is are was were be been being has have had do does did can could might will would should it its they their them he his she her you your we our one each some such more most best first directly following choose identify".split(" "));
 const ABSOLUTES = new Set("always never none every completely absolutely entirely all must necessarily".split(" "));
@@ -280,7 +278,7 @@ function maskedLanguage(course: Course, items: CueItem[]): MaskEligibility {
 		...(listed.length ? [`${LISTED_LEAD} (${listed.join("; ")}). Word hits do not prove language. Review this bank by hand, and do not edit question text just to pass masking.`] : []),
 		...(unknown.length ? [`${UNCONFIRMED_NOTE} ${unknown.join(", ")}.`] : []),
 	].join(" ") };
-	if (unknown.length || !items.length || course.schema !== "praxity-inspect/1" || course.projectionVersion !== 2) return { applies: false, reason: "language-unconfirmed", detail: HOLD_DETAIL };
+	if (unknown.length || !items.length || course.projectionVersion !== 2) return { applies: false, reason: "language-unconfirmed", detail: HOLD_DETAIL };
 	return { applies: true, status: "not run" };
 }
 
@@ -370,7 +368,7 @@ export async function prepareItemCues(course: Course, directory: string, seed = 
 	await mkdir(review, { recursive: true });
 	if ((await readdir(review)).length) throw new Error("Item-cues requires an empty sibling review directory");
 	const plan = maskedPlan(course, items, seed), masked = plan.course;
-	const base = { view: "item-cues", promptVersion: `${PROMPT_VERSION}${course.projectionVersion === 2 ? "-projection-2" : ""}`, courseHash: courseHash(course) };
+	const base = { view: "item-cues", promptVersion: `${PROMPT_VERSION}-projection-2`, courseHash: courseHash(course) };
 	const bundleId = randomBytes(16).toString("hex");
 	const manifest = { ...base, bundleId, masked, maskedBanks: plan.banks };
 	await writeFile(join(directory, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);

@@ -139,7 +139,7 @@ test("portable artifact inventories unchanged payload and runs after relocation 
 	const lesson = join(inputRoot, "studio/lesson-one.html");
 	await writeFile(lesson, (await readFile(lesson, "utf8")).replace("A short note.", "A short &amp; <strong>nested &copy;</strong> note &#x1F642;."));
 	const schemaInput = join(inputRoot, "inspect.json");
-	await cp(join(fixture, "examples.schema1.inspect.json"), schemaInput);
+	await cp(join(fixture, "examples.projection2.inspect.json"), schemaInput);
 	const guard = join(inputRoot, "deny-network.mjs");
 	await writeFile(guard, networkGuard);
 	const env: NodeJS.ProcessEnv = { PATH: "", ...(process.platform === "win32" ? { SystemRoot: process.env.SystemRoot } : {}) };
@@ -180,7 +180,7 @@ test("portable artifact inventories unchanged payload and runs after relocation 
 		assert.deepEqual(prepared, { ok: true, bundle, prompt: join(bundle, "prompt.md"), answer: join(bundle, "answer.json") });
 		const bundleManifest = JSON.parse(await readFile(join(bundle, "manifest.json"), "utf8"));
 		assert.equal(bundleManifest.courseHash, report.courseHash);
-		assert.equal(bundleManifest.promptVersion, PROMPT_VERSION);
+		assert.equal(bundleManifest.promptVersion, name === "schema1" ? `${PROMPT_VERSION}-projection-2` : PROMPT_VERSION);
 		assert.match(await readFile(prepared.prompt, "utf8"), /# Concept review/);
 		if (name === "html") {
 			const courseText = await readFile(join(bundle, "course.md"), "utf8");

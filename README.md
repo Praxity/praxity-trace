@@ -77,9 +77,8 @@ the same way, with separate solvers that never see the answer keys.
 ## Limits
 
 - Studio's inspect output gives Trace the text of supported blocks only, and
-  the report says what is missing. Inspect output from older Studio versions
-  also lacks answer keys, scoring and media details. Trace does not measure
-  audio or video playback length.
+  the report says what is missing. Trace does not measure audio or video
+  playback length.
 - HTML exports other than Studio's are read as far as their markup allows.
   Players that build their pages with JavaScript are not supported.
 - Rare words, sentence-structure patterns, cohesion measures and most scripted

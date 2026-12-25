@@ -692,7 +692,7 @@ test("sequences count as explore only when horizontal and scrollable", async () 
 });
 
 test("Anatomy marks sequences as text in both inspect schemas", () => {
-	for (const file of ["examples.inspect.json", "examples.schema1.inspect.json"]) {
+	for (const file of ["examples.inspect.json", "examples.projection2.inspect.json"]) {
 		const course = parseCourse(readFileSync(new URL(`fixtures/${file}`, import.meta.url), "utf8"));
 		const sequence = course.lessons.flatMap(lesson => lesson.pages).flatMap(page => page.blocks).find(block => block.type === "sequence");
 		assert.ok(sequence);

@@ -13,12 +13,11 @@ import { blockTexts } from "../src/text.ts";
 const fixture = (name: string) => readFileSync(new URL(`fixtures/${name}.inspect.json`, import.meta.url), "utf8");
 const smoke = () => parseCourse(fixture("smoke.projection2"));
 
-test("earlier schema 1 remains partial; projection 2 validates its marker and consumed evidence", () => {
-	const earlier = parseCourse(fixture("examples.schema1"));
-	assert.equal(earlier.projectionVersion, undefined);
-	assert.equal(isKnowledgeCheck(locateBlocks(earlier).find(item => item.block.type === "assessment")!.block), null);
+test("projection 2 validates its marker and consumed evidence", () => {
 	const raw = JSON.parse(fixture("smoke.projection2"));
 	assert.equal(parseCourse(JSON.stringify({ ...raw, extraField: true })).projectionVersion, 2);
+	const { projectionVersion, ...unmarked } = raw;
+	assert.throws(() => parseCourse(JSON.stringify(unmarked)), /at \$\.projectionVersion: expected 2; if it is missing, inspect the course again with --schema 1\./);
 	for (const change of [
 		(r: any) => { r.projectionVersion = 3; },
 		(r: any) => { r.lessons[0].pages[0].blocks[2].assessment.correctness = "guessed"; },

@@ -1144,8 +1144,7 @@ test("probe preparation requires projection-2 schema-1 inspect JSON, including s
 	const missingProjection = { ...fixture(), projectionVersion: undefined };
 	const expectedJson = setup;
 	const expectedKeys = "Item-cue probes can't run on schema 0 inspect files, even with raw keys. Scripted checks and other model views still work. Update Studio and inspect with --schema 1.";
-	const expectedProjection = "Item-cue probes can't run on schema 1 inspect files without projection 2 because question data may be incomplete. Scripted checks and other model views still work. Update Studio and inspect with --schema 1.";
-	const inputs = [["<html>not inspect</html>", expectedJson], ["plain prose", expectedJson], ["{}", setup], [JSON.stringify(schema0), expectedKeys], [JSON.stringify(missingProjection), expectedProjection], [JSON.stringify({ ...fixture(), projectionVersion: 1 }), expectedProjection], [JSON.stringify({ ...fixture(), projectionVersion: 3 }), "This inspect file is newer than this Trace. Update Trace."]];
+	const inputs = [["<html>not inspect</html>", expectedJson], ["plain prose", expectedJson], ["{}", setup], [JSON.stringify(schema0), expectedKeys], [JSON.stringify(missingProjection), setup], [JSON.stringify({ ...fixture(), projectionVersion: 1 }), setup], [JSON.stringify({ ...fixture(), projectionVersion: 3 }), "This inspect file is newer than this Trace. Update Trace."]];
 	for (const [i, [input, expected]] of inputs.entries()) {
 		const out = join(dir, `stdin-${i}`), cli = spawnSync(process.execPath, [resolve("src/cli.ts"), "prepare", "item-cues", "-", "--out", out], { input, encoding: "utf8" });
 		assert.notEqual(cli.status, 0); assert.ok(cli.stderr.includes(expected!), cli.stderr); assert.doesNotMatch(cli.stderr, /Error:|at readCourse|node:internal/);
@@ -1821,7 +1820,6 @@ test("Reviews in this report place the item-cue probes by what the course and it
 	const status = (itemCues: Report["itemCues"], source: Report["source"] = projection2) => reviewStatus({ source, itemCues } as Report);
 	const noChoices = fixture(); noChoices.lessons.forEach(lesson => { lesson.pages[0]!.blocks = []; });
 	assert.deepEqual(status(itemCuesView(parseCourse(JSON.stringify(noChoices)))), { ran: [], notRun: MODEL, itemCues: { lines: ["Item-cue probes don't apply (no choice questions in this course)."], seeCues: false } });
-	assert.deepEqual(status(itemCuesView(load()), { schema: "praxity-inspect/1", studioVersion: "synthetic" }).itemCues.lines, ["Item-cue probes can't run on schema 1 inspect files without projection 2 because question data may be incomplete. Scripted checks and other model views still work. Update Studio and inspect with --schema 1."]);
 	const excluded = fixture();
 	for (const lesson of excluded.lessons) for (const block of lesson.pages[0]!.blocks) { block.assessment.correctness = "open"; block.assessment.options.forEach(option => { option.correct = false; }); }
 	assert.deepEqual(status(itemCuesView(parseCourse(JSON.stringify(excluded)))).itemCues.lines, ["None of the 9 choice questions could be checked (see Excluded items)."]);

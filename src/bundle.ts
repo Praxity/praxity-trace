@@ -5,14 +5,14 @@ import { join } from "node:path";
 
 import { indexCourse, locateBlocks } from "./places.ts";
 
-import { type Block, type Course, courseHash, typedLimits, type TypedText, type TypedNarration } from "./inspect.ts";
+import { type Block, type Course, courseHash, TYPED_LIMITS, type TypedText, type TypedNarration } from "./inspect.ts";
 
 const STRUCTURAL = new Set(["divider", "blockBreak", "pageBreak", "variable", "logic"]);
 
 export function courseText(course: Course): string {
 	const index = indexCourse(course);
 	const out: string[] = [`# ${course.course.title}`];
-	if (course.schema === "praxity-inspect/1") out.push("", typedLimits(course.projectionVersion), course.projectionVersion === 2 ? "Read Answer key, Scoring, Media, and Unresolved narration as authored evidence, not on-screen or confirmed spoken prose. An answer key does not establish scoring. A URI does not establish asset availability. Only a current blockRef links narration to a block." : "Respect these limits: absence from a partial projection is not evidence of absence. \"Feedback:\" is shown after a response. Never infer scoring or a correct answer from missing metadata.", `Unlinked narration entries: ${course.lessons.reduce((sum, lesson) => sum + (lesson.unlinkedNarrationCount ?? 0), 0)}.`);
+	if (course.schema === "praxity-inspect/1") out.push("", TYPED_LIMITS, "Read Answer key, Scoring, Media, and Unresolved narration as authored evidence, not on-screen or confirmed spoken prose. An answer key does not establish scoring. A URI does not establish asset availability. Only a current blockRef links narration to a block.", `Unlinked narration entries: ${course.lessons.reduce((sum, lesson) => sum + (lesson.unlinkedNarrationCount ?? 0), 0)}.`);
 	let heading = "";
 	for (const item of index.blocks) {
 		const lesson = course.lessons[item.lessonNumber - 1];
@@ -39,7 +39,7 @@ export function courseText(course: Course): string {
 			if (media.captionTracks.length) out.push(`Caption tracks (contents unavailable): ${JSON.stringify(media.captionTracks)}`);
 		}
 		for (const feedback of new Set(((item.block.data.typedTexts as TypedText[] | undefined) ?? []).filter(text => text.role === "feedback").map(text => oneLine(visibleText({ typedTexts: [{ ...text, role: "body" }] }).join(" "))))) out.push(`Feedback: ${feedback}`);
-		for (const narration of (item.block.data.typedNarrations as TypedNarration[] | undefined) ?? []) out.push(`Narration source: ${JSON.stringify({ ref: narration.ref, origin: narration.origin, disabled: narration.disabled, location: narration.location, blockRef: narration.blockRef, pageRef: narration.pageRef, ...(course.projectionVersion === 2 ? { audio: narration.audio, duration: narration.duration, timings: narration.timings, audioProvenance: narration.audioProvenance } : {}) })}`);
+		for (const narration of (item.block.data.typedNarrations as TypedNarration[] | undefined) ?? []) out.push(`Narration source: ${JSON.stringify({ ref: narration.ref, origin: narration.origin, disabled: narration.disabled, location: narration.location, blockRef: narration.blockRef, pageRef: narration.pageRef, audio: narration.audio, duration: narration.duration, timings: narration.timings, audioProvenance: narration.audioProvenance })}`);
 		if (texts.screen) out.push(`Screen: ${texts.screen}`);
 		for (const tip of texts.tooltips) out.push(`Tooltip on "${tip.term}": ${tip.text}`);
 		for (const narration of texts.narration) out.push(`Narration: ${narration}`);
@@ -65,7 +65,7 @@ export async function writeBundle(
 ): Promise<void> {
 	await mkdir(directory, { recursive: true });
 	const version = bundleVersion(course, promptVersion);
-	const manifest = { ...(course.schema === "praxity-inspect/1" ? { coverage: "partial", limitations: typedLimits(course.projectionVersion), unlinkedNarrationCount: course.lessons.reduce((sum, lesson) => sum + (lesson.unlinkedNarrationCount ?? 0), 0) } : {}), view, promptVersion: version, courseHash: courseHash(course), ...extra };
+	const manifest = { ...(course.schema === "praxity-inspect/1" ? { coverage: "partial", limitations: TYPED_LIMITS, unlinkedNarrationCount: course.lessons.reduce((sum, lesson) => sum + (lesson.unlinkedNarrationCount ?? 0), 0) } : {}), view, promptVersion: version, courseHash: courseHash(course), ...extra };
 	await writeFile(join(directory, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 	await writeFile(join(directory, "course.md"), courseText(course));
 	await writeFile(join(directory, "prompt.md"), course.projectionVersion === 2 ? prompt.replace(`"promptVersion": "${promptVersion}"`, `"promptVersion": "${version}"`) : prompt);

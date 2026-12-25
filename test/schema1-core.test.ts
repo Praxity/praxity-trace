@@ -8,7 +8,7 @@ import { blockTexts, countWords, narrations, narrationText, visibleText, stripTa
 import { languageView } from "../src/language.ts";
 import { courseText, readAnswer, readSpan } from "../src/bundle.ts";
 
-const fixture = () => JSON.parse(readFileSync(new URL("fixtures/examples.schema1.inspect.json", import.meta.url), "utf8"));
+const fixture = () => JSON.parse(readFileSync(new URL("fixtures/examples.projection2.inspect.json", import.meta.url), "utf8"));
 
 test("schema 1 validates references, format and source ranges without parsing opaque refs", () => {
 	for (const mutate of [
@@ -51,7 +51,8 @@ test("typed text counts descendants once and respects plain, markdown, glossary 
 
 test("typed narration is resolved once, disabled scripts stay out, and missing semantics are explicit", () => {
 	const raw = fixture(); const page = raw.lessons[0].pages[0], block = page.blocks[0];
-	raw.lessons[0].narration = [false, true].map((disabled, i) => ({ ref: `n-${i}`, role: "narration", value: "[pause] **literal**", format: "plain", blockRef: i ? null : block.ref, pageRef: page.ref, origin: "sidecar", disabled, location: null }));
+	raw.lessons[0].narration = [false, true].map((disabled, i) => ({ ref: `n-${i}`, role: "narration", value: "[pause] **literal**", format: "plain", blockRef: i ? null : block.ref, pageRef: page.ref, origin: "sidecar", disabled, location: null, audio: null, duration: null }));
+	delete raw.lessons.flatMap((lesson: any) => lesson.pages).flatMap((page: any) => page.blocks).find((block: any) => block.type === "assessment").assessment;
 	const course = parseCourse(JSON.stringify(raw)), parsed = course.lessons[0]!.pages[0]!.blocks[0]!;
 	assert.deepEqual(narrations(parsed.data).map(narrationText), ["[pause] **literal**"]);
 	const check = indexCourse(course).blocks.find(item => item.block.type === "assessment")!;
@@ -86,7 +87,7 @@ test("page narration without content or on structural content remains reviewable
 	for (const structural of [false, true]) {
 		const raw = fixture(), page = raw.lessons[0].pages[0];
 		page.blocks = structural ? [{ ...page.blocks[0], type: "divider", coverage: "unsupported", texts: [] }] : [];
-		raw.lessons = [{ ...raw.lessons[0], pages: [page], narration: [false, true].map((disabled, i) => ({ ref: `page-narration-${i}`, role: "narration", value: disabled ? "Disabled words must stay out." : "Enabled page narration is counted once.", format: "plain", blockRef: null, pageRef: page.ref, origin: "sidecar", disabled, location: null })) }];
+		raw.lessons = [{ ...raw.lessons[0], pages: [page], narration: [false, true].map((disabled, i) => ({ ref: `page-narration-${i}`, role: "narration", value: disabled ? "Disabled words must stay out." : "Enabled page narration is counted once.", format: "plain", blockRef: null, pageRef: page.ref, origin: "sidecar", disabled, location: null, audio: null, duration: null })) }];
 		const course = parseCourse(JSON.stringify(raw)), index = indexCourse(course), item = index.blocks[0]!;
 		assert.equal(index.blocks.length, 1);
 		if (!structural) assert.equal(item.block.ref, undefined);
@@ -96,7 +97,7 @@ test("page narration without content or on structural content remains reviewable
 		assert.match(bundle, /Narration: Enabled page narration is counted once\./);
 		assert.doesNotMatch(bundle, /Disabled words must stay out/);
 		assert.match(bundle, /"blockRef":null/);
-		const answer = readAnswer(JSON.stringify({ view: "test", promptVersion: "test/1", courseHash: courseHash(course) }), course, "test", "test/1");
+		const answer = readAnswer(JSON.stringify({ view: "test", promptVersion: "test/1-projection-2", courseHash: courseHash(course) }), course, "test", "test/1");
 		assert.equal(answer.ref(item.ref, "ref"), "1.1.1");
 		assert.equal(readSpan(answer, item.block, "Enabled page narration", "span", "narration", item.ref), "Enabled page narration");
 		const language = languageView(course);
