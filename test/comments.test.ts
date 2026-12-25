@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatCommentsMarkdown, isSentenceId, parseComments, type CommentsFile } from "../src/comments.ts";
+import { formatCommentsMarkdown, isSentenceId, openComments, parseComments, type CommentsFile } from "../src/comments.ts";
 
 const example: CommentsFile = {
 	schema: "praxity-trace-comments/0",
@@ -137,4 +137,21 @@ test("prepare --comments keeps comments made in the section where the report dra
 	} finally {
 		await rm(dir, { recursive: true, force: true });
 	}
+});
+
+test("comments the browser can't read stay stored, and new ones are kept beside them", () => {
+	const unreadable = [changed((file) => { file.comments[0]!.target.sentence = "3.9.t0"; }), "{", changed((file) => { file.courseHash = "other"; })];
+	const readable = JSON.stringify(example);
+	for (const saved of unreadable) {
+		const stored = new Map([["comments", saved]]);
+		const storage = { getItem: (key: string) => stored.get(key) ?? null };
+		const opened = openComments(storage, "comments", "abc123");
+		assert.deepEqual([opened.comments, opened.unreadable], [[], true]);
+		stored.set(opened.key, readable);
+		assert.equal(stored.get("comments"), saved);
+		assert.deepEqual(openComments(storage, "comments", "abc123").comments, example.comments);
+	}
+	const stored = new Map([["comments", readable]]);
+	assert.deepEqual(openComments({ getItem: (key) => stored.get(key) ?? null }, "comments", "abc123"), { key: "comments", comments: example.comments, unreadable: false });
+	assert.deepEqual(openComments({ getItem: () => null }, "comments", "abc123"), { key: "comments", comments: [], unreadable: false });
 });
