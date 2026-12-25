@@ -74,7 +74,7 @@ test("every scripted cue fires on its planted item and none on the balanced clea
 	assert.deepEqual(Object.keys(CUES).sort(), planted.map(plant => plant.cue).sort());
 	assert.deepEqual(view.banks[1]!.items[0]!.flags, []);
 	assert.deepEqual([...Object.values(view.banks[1]!.cueCounts), ...Object.values(view.banks[1]!.writingCounts)], Array(7).fill(0));
-	assert.equal(view.banks[1]!.convergenceExpected, 0.25, "A 2x2 balanced design ties all options");
+	assert.equal(view.banks[1]!.convergence?.expected, 0.25, "A 2x2 balanced design ties all options");
 	assert.deepEqual(view.banks[1]!.spreads[0]!.authoredKeyPositions, [1, 0, 0, 0]); assert.deepEqual(view.banks[1]!.spreads[0]!.keyLengthRanks, [1, 0, 0, 0]);
 	assert.equal(view.places["1.1.1"]!.location!.startLine, 1);
 });
@@ -86,7 +86,7 @@ test("length ranks include ties at the lower rank; convergence splits top ties",
 	assert.equal(bank.items[0]!.keyPosition, 3);
 	assert.equal(bank.items[0]!.keyLengthRank, 3);
 	assert.deepEqual(bank.items[0]!.lengths, [10, 10, 11, 11]);
-	assert.equal(bank.convergenceExpected, 0.25);
+	assert.equal(bank.convergence?.expected, 0.25);
 });
 
 test("shared labels fire, cues disappear when both key and distractor carry the wording", () => {

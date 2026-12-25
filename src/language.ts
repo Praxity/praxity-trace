@@ -82,8 +82,6 @@ export interface ChannelLanguage {
 	sentences: number;
 	words: number;
 	medianLength: number | null;
-	p90Length: number | null;
-	longWordShare: number | null;
 	grade: number | null;
 	lengths: number[];
 	structure: StructureSummary | null;
@@ -358,17 +356,11 @@ export function languageView(course: Course): LanguageView {
 			const lengths = mine.map((sentence) => sentence.words).sort((a, b) => a - b);
 			const words = lengths.reduce((sum, n) => sum + n, 0);
 			const syllableCount = mine.reduce((sum, sentence) => sum + sentence.syllables, 0);
-			const long = mine.reduce(
-				(sum, sentence) => sum + (sentence.text.match(WORD) ?? []).filter((word) => syllables(word) >= 3).length,
-				0,
-			);
 			const structures = mine.flatMap((sentence) => sentence.structure ? [sentence.structure] : []);
 			return {
 				sentences: mine.length,
 				words,
 				medianLength: quantile(lengths, 0.5),
-				p90Length: quantile(lengths, 0.9),
-				longWordShare: words ? long / words : null,
 				grade:
 					english && words >= MIN_GRADE_WORDS
 						? 0.39 * (words / mine.length) + 11.8 * (syllableCount / words) - 15.59

@@ -470,7 +470,7 @@ export interface ItemCueRow {
 	cueCounts: Partial<Record<Cue, number | null>>; writingCounts: Partial<Record<Cue, number | null>>;
 	items: Array<{ ref: string; label: string; keyPosition: number; shuffle: boolean | null; keyLengthRank: number; keyLongest: boolean; lengths: number[]; flags: CueFlag[] }>;
 	spreads: Array<{ options: number; count: number; fixedCount: number; shuffledCount: number; unknownCount: number; authoredKeyPositions: number[]; keyPositions: number[]; keyLengthRanks: number[]; positionExpected: number; rankExpected: number[]; evenRankReference: number; rankBand: Array<"below" | "within" | "above"> | null; keyLongest: number; longestExpected: number }>;
-	convergenceExpected: number | null; convergence: { expected: number; chanceExpected: number; p: number; pLow: number } | null;
+	convergence: { expected: number; chanceExpected: number; p: number; pLow: number } | null;
 	consultation: { count: number; total: number } | null; chanceExpected: number;
 	choicesOnly?: ProbeScore; masked: MaskUnavailable | MaskReady | (ProbeScore & { status: "scored" }); coverTheOptions?: CoverScore;
 }
@@ -542,7 +542,7 @@ export function itemCuesView(course: Course, answer?: ItemCuesAnswer): ItemCuesV
 					positionExpected: fixed.length / options, evenRankReference: rows.length / options, rankExpected: Array.from({ length: options }, (_, i) => rows.reduce((sum, row) => sum + row.lengths.filter(length => 1 + row.lengths.filter(other => other < length).length === i + 1).length / options, 0)),
 					rankBand: rows.length >= 20 ? keyLengthRanks.map(count => count / rows.length < 0.10 ? "below" : count / rows.length > 0.40 ? "above" : "within") : null,
 					keyLongest: rows.filter(row => row.keyLongest).length, longestExpected: rows.reduce((sum, row) => sum + row.lengths.filter(length => length === Math.max(...row.lengths)).length / options, 0) };
-			}), convergenceExpected: convergence?.expected ?? null, convergence, chanceExpected,
+			}), convergence, chanceExpected,
 			consultation: english ? { count: members.filter(item => consultation(item.options[item.key]!) && item.options.every((option, i) => i === item.key || !consultation(option))).length, total: members.length } : null,
 			masked, ...(choicesOnly ? { choicesOnly } : {}), ...(coverTheOptions ? { coverTheOptions } : {}) };
 	};
