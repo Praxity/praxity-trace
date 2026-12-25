@@ -159,10 +159,6 @@ export function short(places: Places, ref: string): string {
 	return place ? pageKey(place.lesson, place.page) : ref;
 }
 
-export function lessonKey(lessons: LessonSpan[]): string {
-	return `<p class="legend lesson-key">${lessons.map((lesson, index) => `<span><strong>L${index + 1}</strong> ${esc(lesson.title)}</span>`).join("")}</p>`;
-}
-
 export function lessonTags(places: Places, refs: string[]): string {
 	return `data-lessons="${[...new Set(refs.flatMap((ref) => places[ref] ? [places[ref].lesson] : []))].sort((a, b) => a - b).join(" ")}"`;
 }

@@ -256,11 +256,6 @@ function supportStrip(view: AlignmentView): string {
 }
 
 
-const dot = (count: number) =>
-	count
-		? `<svg width="20" height="20" role="img" aria-label="${count}"><circle class="level-dot" cx="10" cy="10" r="${Math.min(9, 3 * Math.sqrt(count)).toFixed(1)}"/></svg>`
-		: "";
-
 type Taxonomy = "bloom" | "fink" | "gagne";
 const TAXONOMY_NAME: Record<Taxonomy, string> = { bloom: "Bloom level", fink: "Fink dimension", gagne: "Gagné capability" };
 
