@@ -18,7 +18,7 @@ Schema 1's text projection is partial. Earlier schema 1 output has no correctnes
 
 ## Transcripts
 
-Transcript lines are supplied media prose, including descriptions with no speech. Projection 2 supplies authored `media.transcript`; caption-track contents stay unavailable. Schema 0 and embedded Studio HTML may supply `data.transcript`, and HTML input also reads local VTT caption and subtitle tracks. Transcripts add no on-screen words, narration time or playback time.
+Transcript lines are supplied media prose, including descriptions with no speech. Projection 2 supplies authored `media.transcript`; caption-track contents stay unavailable. Schema 0 and embedded Studio HTML may supply `data.transcript`, and HTML input also reads local VTT caption and subtitle tracks. It ignores caption files that are links to a place outside the course folder. Transcripts add no on-screen words, narration time or playback time.
 
 `language.lessons[].channels.transcript` holds transcript sentence and word summaries, and English vocabulary counts include `language.vocabulary.lessons[].transcript`. Both are absent only when the course has no transcript text. Transcript sentences use `channel: "transcript"` and ids such as `3.9.t2`, with the owning media block's ref.
 

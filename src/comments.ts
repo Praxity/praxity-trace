@@ -290,7 +290,7 @@ export function commentsClient() {
     const opened = openComments(localStorage, storageKey, hash);
     storageKey = opened.key;
     comments = opened.comments;
-    if (opened.unreadable) say('Stored comments could not be read.');
+    if (opened.unreadable) say('Stored comments could not be read. They are still saved in this browser.');
   } catch { say('Browser storage is unavailable. Download comments.json to keep these notes.'); }
   const file = (): CommentsFile => ({ schema: 'praxity-trace-comments/0', course, courseHash: hash, comments });
   const save = () => {
