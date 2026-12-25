@@ -8,4 +8,4 @@ The Learner tasks section sits after Alignment because it shows the requested wo
 
 These are generated interpretations of requests. The outside-course label does not show participation. Compare a suspicious mark with the quoted instruction and the author's intent. The measured Anatomy inventory remains a separate view. If the course changes, prepare and answer again; a saved answer for the old course hash is rejected.
 
-Try the three [synthetic fixtures](../test/fixtures/tasks/): each has an inspect JSON, a hand-coded `answer.json`, separate author context and a frozen baseline report JSON. Awareness's remote media URLs are inert placeholders; Judgment links a local slider model. The controller will check browser reflow and accessibility; the automated tests check markup and view data.
+Try the three [synthetic fixtures](../test/fixtures/tasks/): each has an inspect JSON, a hand-coded `answer.json` and separate author context. Awareness's remote media URLs are inert placeholders; Judgment links a local slider model. The controller will check browser reflow and accessibility; the automated tests check markup and view data.
