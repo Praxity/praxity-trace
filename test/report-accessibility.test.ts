@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { test } from "node:test";
+import { describe, test } from "node:test";
 import { AxeBuilder } from "@axe-core/playwright";
 import { chromium, type Browser, type Locator, type Page } from "playwright";
 import type { Course } from "../src/inspect.ts";
@@ -598,48 +598,50 @@ async function serverLabels(browser: Browser, html: string): Promise<void> {
 	} finally { await context.close(); }
 }
 
-for (const [name, inputPath] of reportFixtures) test(`generated report ${name} meets browser accessibility requirements`, { timeout: 360_000 }, async context => {
-	if (!existsSync(chromium.executablePath())) {
-		if (process.env.TRACE_SKIP_BROWSER === "1") { context.skip("Chromium executable missing; explicit TRACE_SKIP_BROWSER=1"); return; }
-		assert.fail("Playwright Chromium is missing. Run pnpm exec playwright install chromium (CI: pnpm exec playwright install --with-deps chromium). Local opt-out only: TRACE_SKIP_BROWSER=1.");
-	}
-	const directory = await mkdtemp(join(tmpdir(), "trace-accessibility-"));
-	context.after(() => rm(directory, { recursive: true, force: true }));
-	const browser = await chromium.launch({ headless: true });
-	try {
-		const report = { name, html: await reportFixture(directory, name, inputPath) };
-		const browserContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "light", reducedMotion: "reduce" });
-		const page = await browserContext.newPage();
-		const checks: Array<[string, () => Promise<void>]> = [
-			["captions, including hidden tables", () => captions(page)],
-			["Chart whole-page axe", async () => { await mode(page, "chart"); await axe(page, "Chart"); }],
-			["Table whole-page axe", async () => { await mode(page, "table"); await axe(page, "Table"); }],
-			["expanded Table whole-page axe", async () => { await mode(page, "table"); await expandDisclosures(page); await axe(page, "Expanded Table"); }],
-			["Chart Tab order and focus contrast", async () => { await mode(page, "chart"); await tabOrder(page); }],
-			["Table Tab order and focus contrast", async () => { await mode(page, "table"); await tabOrder(page); }],
-			["expanded Table Tab order and focus contrast", async () => { await mode(page, "table"); await expandDisclosures(page); await tabOrder(page); }],
-			["keyboard switches, disclosures and lesson menus", () => keyboard(page)],
-			["theme button follows the system until a choice, then remembers it", () => themeButton(page)],
-			["keyboard scroll buttons and endpoint focus", () => scrollButtons(page)],
-			["Table reflow at 320 CSS px", () => reflow(page)],
-			["stacked Table accessibility semantics at 320 CSS px", () => tableSemantics(page)],
-			["sort buttons, Tab traversal and row ordering at 320 CSS px", () => sortKeyboard(page)],
-			["server-rendered labels without JavaScript at 320 CSS px", () => serverLabels(browser, report.html)],
-		];
+describe("generated reports", { concurrency: true }, () => {
+	for (const [name, inputPath] of reportFixtures) test(`generated report ${name} meets browser accessibility requirements`, { timeout: 360_000 }, async context => {
+		if (!existsSync(chromium.executablePath())) {
+			if (process.env.TRACE_SKIP_BROWSER === "1") { context.skip("Chromium executable missing; explicit TRACE_SKIP_BROWSER=1"); return; }
+			assert.fail("Playwright Chromium is missing. Run pnpm exec playwright install chromium (CI: pnpm exec playwright install --with-deps chromium). Local opt-out only: TRACE_SKIP_BROWSER=1.");
+		}
+		const directory = await mkdtemp(join(tmpdir(), "trace-accessibility-"));
+		context.after(() => rm(directory, { recursive: true, force: true }));
+		const browser = await chromium.launch({ headless: true });
 		try {
-			for (const [name, check] of checks) await context.test(name, async () => {
-				await page.setViewportSize({ width: 1440, height: 900 });
-				await open(page, report.html);
-				try { await check(); } catch (error) {
-					if (artifacts) {
-						await mkdir(artifacts, { recursive: true });
-						const stem = join(artifacts, `${report.name}-${name.replace(/[^a-z0-9]+/gi, "-")}`);
-						await writeFile(`${stem}.txt`, String(error instanceof Error ? error.stack : error));
-						await page.screenshot({ path: `${stem}.png`, fullPage: true });
+			const report = { name, html: await reportFixture(directory, name, inputPath) };
+			const browserContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "light", reducedMotion: "reduce" });
+			const page = await browserContext.newPage();
+			const checks: Array<[string, () => Promise<void>]> = [
+				["captions, including hidden tables", () => captions(page)],
+				["Chart whole-page axe", async () => { await mode(page, "chart"); await axe(page, "Chart"); }],
+				["Table whole-page axe", async () => { await mode(page, "table"); await axe(page, "Table"); }],
+				["expanded Table whole-page axe", async () => { await mode(page, "table"); await expandDisclosures(page); await axe(page, "Expanded Table"); }],
+				["Chart Tab order and focus contrast", async () => { await mode(page, "chart"); await tabOrder(page); }],
+				["Table Tab order and focus contrast", async () => { await mode(page, "table"); await tabOrder(page); }],
+				["expanded Table Tab order and focus contrast", async () => { await mode(page, "table"); await expandDisclosures(page); await tabOrder(page); }],
+				["keyboard switches, disclosures and lesson menus", () => keyboard(page)],
+				["theme button follows the system until a choice, then remembers it", () => themeButton(page)],
+				["keyboard scroll buttons and endpoint focus", () => scrollButtons(page)],
+				["Table reflow at 320 CSS px", () => reflow(page)],
+				["stacked Table accessibility semantics at 320 CSS px", () => tableSemantics(page)],
+				["sort buttons, Tab traversal and row ordering at 320 CSS px", () => sortKeyboard(page)],
+				["server-rendered labels without JavaScript at 320 CSS px", () => serverLabels(browser, report.html)],
+			];
+			try {
+				for (const [name, check] of checks) await context.test(name, async () => {
+					await page.setViewportSize({ width: 1440, height: 900 });
+					await open(page, report.html);
+					try { await check(); } catch (error) {
+						if (artifacts) {
+							await mkdir(artifacts, { recursive: true });
+							const stem = join(artifacts, `${report.name}-${name.replace(/[^a-z0-9]+/gi, "-")}`);
+							await writeFile(`${stem}.txt`, String(error instanceof Error ? error.stack : error));
+							await page.screenshot({ path: `${stem}.png`, fullPage: true });
+						}
+						throw error;
 					}
-					throw error;
-				}
-			});
-		} finally { await browserContext.close(); }
-	} finally { await browser.close(); }
+				});
+			} finally { await browserContext.close(); }
+		} finally { await browser.close(); }
+	});
 });
