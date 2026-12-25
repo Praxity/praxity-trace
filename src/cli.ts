@@ -38,7 +38,7 @@ prepare writes a bundle for a model reviewer; its answer.json feeds the matching
 prepare item-cues requires schema 1 inspect JSON with projection 2; HTML exports are supported only for scripted report checks.
 prepare item-cues writes only the masked probe by default; --diagnostics also writes choices-only and cover-the-options.
 --seed <integer> replays item-cues option order and eligible masking; the default seed is random and recorded outside the bundle in <bundle>-review/operator.json.
---comments adds the designer's comments on that view (downloaded from report.html) to the reviewer's prompt.
+--comments adds the designer's comments on the report section that shows that view (downloaded from report.html) to the reviewer's prompt.
 Recommendations come last: build the report with every other answer, prepare from its report.json, then build again with --recommendations.`;
 
 try {
@@ -88,7 +88,7 @@ if (command === "prepare" && rest.length === 2 && rest[0] === "recommendations")
 		await prepareItemCues(course, out, values.seed === undefined ? undefined : Number(values.seed), values.diagnostics);
 	} else await PREPARE[view](course, out);
 	if (values.comments) {
-		const SECTION: Record<keyof typeof PREPARE, string> = { alignment: "alignment", tasks: "tasks", concepts: "concepts", terms: "language", visuals: "visuals", distinctions: "concepts", "item-cues": "item-cues" };
+		const SECTION: Record<keyof typeof PREPARE, string> = { alignment: "alignment", tasks: "tasks", concepts: "concepts", terms: "words", visuals: "presentation", distinctions: "concepts", "item-cues": "item-cues" };
 		const file = parseComments(await readInput(values.comments), values.comments);
 		const mine = { ...file, comments: file.comments.filter((comment) => (comment.view === SECTION[view] || (view === "alignment" && comment.view === "trace" && comment.target.objectives?.length))) };
 		if (mine.comments.length) {
