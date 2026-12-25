@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { chromium } from "playwright";
+import { hasChromium } from "./browser.ts";
 import type { AlignmentView } from "../src/alignment-view.ts";
 import { FLOW_SCRIPT, FLOW_STYLE, flowView, renderFlow } from "../src/flow.ts";
 
@@ -32,10 +32,7 @@ function view(partial: boolean): AlignmentView {
 }
 
 for (const partial of [false, true]) test(`alignment flow keeps labels clear of bands${partial ? " with partial input" : ""}`, { timeout: 60_000 }, async (context) => {
-	if (!existsSync(chromium.executablePath())) {
-		if (process.env.TRACE_SKIP_BROWSER === "1") { context.skip("Chromium executable missing; explicit TRACE_SKIP_BROWSER=1"); return; }
-		assert.fail("Playwright Chromium is missing. Run pnpm exec playwright install chromium.");
-	}
+	if (!hasChromium(context)) return;
 	const html = renderFlow(flowView(view(partial)));
 	const browser = await chromium.launch({ headless: true });
 	try {
@@ -99,10 +96,7 @@ for (const partial of [false, true]) test(`alignment flow keeps labels clear of 
 });
 
 test("alignment flow without checks draws no instruction column", { timeout: 60_000 }, async (context) => {
-	if (!existsSync(chromium.executablePath())) {
-		if (process.env.TRACE_SKIP_BROWSER === "1") { context.skip("Chromium executable missing; explicit TRACE_SKIP_BROWSER=1"); return; }
-		assert.fail("Playwright Chromium is missing. Run pnpm exec playwright install chromium.");
-	}
+	if (!hasChromium(context)) return;
 	const input = view(true);
 	const html = renderFlow(flowView({ ...input, activities: input.activities.filter((activity) => activity.purpose !== "knowledge"), checks: [] }));
 	const browser = await chromium.launch({ headless: true });

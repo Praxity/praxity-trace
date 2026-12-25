@@ -1,23 +1,16 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { test, type TestContext } from "node:test";
 import { chromium, type Browser, type Page } from "playwright";
+import { cli, hasChromium, root } from "./browser.ts";
 import { parseCourse } from "../src/inspect.ts";
 import { locateBlocks } from "../src/places.ts";
 import { blockTexts } from "../src/text.ts";
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const fixtures = join(root, "test/fixtures");
-
-function cli(args: string[]): void {
-	const result = spawnSync(process.execPath, [join(root, "src/cli.ts"), ...args], { cwd: root, encoding: "utf8", timeout: 30_000 });
-	assert.equal(result.status, 0, `${args.join(" ")}\n${result.stdout}\n${result.stderr}`);
-}
 
 async function answered(directory: string, view: string, input: string, payload: Record<string, unknown>): Promise<string> {
 	const bundle = join(directory, `bundle-${view}`);
@@ -29,10 +22,7 @@ async function answered(directory: string, view: string, input: string, payload:
 }
 
 async function withBrowser(context: TestContext, run: (browser: Browser, directory: string) => Promise<void>): Promise<void> {
-	if (!existsSync(chromium.executablePath())) {
-		if (process.env.TRACE_SKIP_BROWSER === "1") { context.skip("Chromium executable missing; explicit TRACE_SKIP_BROWSER=1"); return; }
-		assert.fail("Playwright Chromium is missing. Run pnpm exec playwright install chromium.");
-	}
+	if (!hasChromium(context)) return;
 	const directory = await mkdtemp(join(tmpdir(), "trace-rail-"));
 	const browser = await chromium.launch({ headless: true });
 	try { await run(browser, directory); } finally { await browser.close(); await rm(directory, { recursive: true, force: true }); }

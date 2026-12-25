@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -8,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, test } from "node:test";
 import { AxeBuilder } from "@axe-core/playwright";
 import { chromium, type Browser, type Locator, type Page } from "playwright";
+import { hasChromium } from "./browser.ts";
 import type { Course } from "../src/inspect.ts";
 import type { Located } from "../src/places.ts";
 import { keyedChoices } from "../src/item-cues.ts";
@@ -600,10 +600,7 @@ async function serverLabels(browser: Browser, html: string): Promise<void> {
 
 describe("generated reports", { concurrency: true }, () => {
 	for (const [name, inputPath] of reportFixtures) test(`generated report ${name} meets browser accessibility requirements`, { timeout: 360_000 }, async context => {
-		if (!existsSync(chromium.executablePath())) {
-			if (process.env.TRACE_SKIP_BROWSER === "1") { context.skip("Chromium executable missing; explicit TRACE_SKIP_BROWSER=1"); return; }
-			assert.fail("Playwright Chromium is missing. Run pnpm exec playwright install chromium (CI: pnpm exec playwright install --with-deps chromium). Local opt-out only: TRACE_SKIP_BROWSER=1.");
-		}
+		if (!hasChromium(context)) return;
 		const directory = await mkdtemp(join(tmpdir(), "trace-accessibility-"));
 		context.after(() => rm(directory, { recursive: true, force: true }));
 		const browser = await chromium.launch({ headless: true });
