@@ -320,15 +320,6 @@ test("producer-default en does not let French or Spanish stems run masked", asyn
 	}
 });
 
-test("an included lesson lang overrides nominal English even with English stems", async context => {
-	const raw = fixture(); (raw.lessons[1]! as typeof raw.lessons[1] & { lang: string }).lang = "fr";
-	const course = parseCourse(JSON.stringify(raw));
-	assert.equal(course.lessons[1]!.lang, "fr");
-	const status = itemCuesView(course).course.masked;
-	assert.ok(status && !status.applies); assert.equal(status.reason, "language-unconfirmed");
-	assert.match(status.detail, /lessons whose language is not English: 2\.1\.1/);
-});
-
 test("all current English projection-2 fixtures remain held", async context => {
 	const dir = await mkdtemp(join(tmpdir(), "trace-r2-english-")); context.after(() => rm(dir, { recursive: true, force: true }));
 	for (const [i, fixture] of ["examples.projection2.inspect.json", "tasks/procedural/inspect.json", "tasks/judgment/inspect.json", "tasks/awareness/inspect.json", "lantern-marsh/inspect.json"].entries()) {

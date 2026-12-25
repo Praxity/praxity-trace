@@ -267,10 +267,9 @@ export function maskReasons(status: MaskUnavailable): string[] {
 	return ([[DECLARED_LEAD, MASK_REASONS.declared], [LISTED_LEAD, MASK_REASONS.listed], [UNCONFIRMED_NOTE, MASK_REASONS.unconfirmed]] as const).flatMap(([marker, label]) => status.detail.includes(marker) ? [label] : []);
 }
 function maskedLanguage(course: Course, items: CueItem[]): MaskEligibility {
-	const index = indexCourse(course), unknown: string[] = [], declared: string[] = [], listed: string[] = [], legacyForeign: string[] = [];
+	const index = indexCourse(course), unknown: string[] = [], declared: string[] = [], listed: string[] = [];
 	for (const item of items) {
 		const lesson = course.lessons[index.block(item.ref)!.lessonNumber - 1]!, language = lesson.language;
-		if (lesson.lang !== undefined && !englishLocale(lesson.lang)) legacyForeign.push(item.ref);
 		if (!record(language) || typeof language.value !== "string" || !["lesson", "course"].includes(language.source as string)) { unknown.push(item.ref); continue; }
 		if (!englishLocale(language.value)) { declared.push(item.ref); continue; }
 		const evidence = englishEvidence([item.stem, ...item.options].join(" "));
@@ -281,7 +280,7 @@ function maskedLanguage(course: Course, items: CueItem[]): MaskEligibility {
 		...(listed.length ? [`${LISTED_LEAD} (${listed.join("; ")}). Word hits do not prove language. Review this bank by hand, and do not edit question text just to pass masking.`] : []),
 		...(unknown.length ? [`${UNCONFIRMED_NOTE} ${unknown.join(", ")}.`] : []),
 	].join(" ") };
-	if (unknown.length || !items.length || course.schema !== "praxity-inspect/1" || course.projectionVersion !== 2) return { applies: false, reason: "language-unconfirmed", detail: HOLD_DETAIL + (legacyForeign.length ? ` These items are in lessons whose language is not English: ${legacyForeign.join(", ")}.` : "") };
+	if (unknown.length || !items.length || course.schema !== "praxity-inspect/1" || course.projectionVersion !== 2) return { applies: false, reason: "language-unconfirmed", detail: HOLD_DETAIL };
 	return { applies: true, status: "not run" };
 }
 
