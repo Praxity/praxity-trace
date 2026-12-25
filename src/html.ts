@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFile, readdir } from "node:fs/promises";
+import { readFile, readdir, realpath } from "node:fs/promises";
 import { basename, dirname, extname, join, posix, resolve, sep } from "node:path";
 import { parse, parseFragment, serialize, type DefaultTreeAdapterTypes } from "parse5";
 import { type Block, type Course, type Lesson, type Page, withPageNarration } from "./inspect.ts";
@@ -41,9 +41,11 @@ const title = (doc: Node, fallback: string): string => {
 	return node ? plain(node) || fallback : fallback;
 };
 const htmlFile = (file: string): boolean => /\.html?$/i.test(file);
-const safeFile = (root: string, file: string): string | undefined => {
+const safeFile = async (root: string, file: string): Promise<string | undefined> => {
 	const path = resolve(root, file);
-	return path.startsWith(resolve(root) + sep) ? path : undefined;
+	if (!path.startsWith(resolve(root) + sep)) return undefined;
+	const real = await realpath(path);
+	return real.startsWith(await realpath(root) + sep) ? real : undefined;
 };
 function stripUnseen(node: Node): void {
 	if ("childNodes" in node) {
@@ -201,10 +203,13 @@ async function readCaptionTracks(node: Element, directory: string, file: string)
 	for (const track of elements(node, child => child.tagName === "track" && /^(captions|subtitles)$/i.test(attr(child, "kind") ?? ""))) {
 		const src = attr(track, "src");
 		if (!src || /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(src)) continue;
-		const path = safeFile(directory, join(dirname(file), decodeURIComponent(src.split(/[?#]/)[0] ?? "")));
-		if (!path) continue;
+		const target = join(dirname(file), decodeURIComponent(src.split(/[?#]/)[0] ?? ""));
 		let vtt: string;
-		try { vtt = await readFile(path, "utf8"); }
+		try {
+			const path = await safeFile(directory, target);
+			if (!path) continue;
+			vtt = await readFile(path, "utf8");
+		}
 		catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") continue; throw error; }
 		const cues = vtt.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").split(/\n\s*\n/).flatMap(chunk => {
 			const rows = chunk.split("\n");
