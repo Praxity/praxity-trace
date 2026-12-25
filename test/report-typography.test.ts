@@ -1,19 +1,13 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { test } from "node:test";
 import { chromium, type Browser, type Page } from "playwright";
+import { cli, hasChromium } from "./browser.ts";
 
 const WHY = "Page 2.1 asks learners to explain when to leave a shutter covered. The back of the Covered lantern card on page 2.2 teaches the response to a lantern that's already covered, and page 2.3 checks that response before lesson 3 moves on.";
-
-function cli(args: string[]): void {
-	const run = spawnSync(process.execPath, ["src/cli.ts", ...args], { encoding: "utf8" });
-	assert.equal(run.status, 0, run.stderr);
-}
 
 async function build(directory: string): Promise<string> {
 	const input = "test/fixtures/lantern-marsh/inspect.json";
@@ -46,10 +40,7 @@ async function open(browser: Browser, html: string, width: number, defaultSize: 
 const px = (page: Page, selector: string) => page.locator(selector).first().evaluate(element => parseFloat(getComputedStyle(element).fontSize));
 
 test("report text scales from the browser's default size", { timeout: 120_000 }, async context => {
-	if (!existsSync(chromium.executablePath())) {
-		if (process.env.TRACE_SKIP_BROWSER === "1") { context.skip("Chromium executable missing; explicit TRACE_SKIP_BROWSER=1"); return; }
-		assert.fail("Playwright Chromium is missing. Run pnpm exec playwright install chromium.");
-	}
+	if (!hasChromium(context)) return;
 	const directory = await mkdtemp(join(tmpdir(), "trace-typography-"));
 	context.after(() => rm(directory, { recursive: true, force: true }));
 	const html = await build(directory);

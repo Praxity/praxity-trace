@@ -35,7 +35,7 @@ const HELP = `Usage:
 report writes report.html and report.json to <dir>.
 report always includes scripted item cues; --item-cues <answer.json> adds probe scores; masked requires confirmed authored English provenance.
 prepare writes a bundle for a model reviewer; its answer.json feeds the matching report option.
-prepare item-cues requires schema 1 inspect JSON with projection 2; HTML exports are supported only for scripted report checks.
+prepare item-cues requires schema 1 inspect JSON; HTML exports are supported only for scripted report checks.
 prepare item-cues writes only the masked probe by default; --diagnostics also writes choices-only and cover-the-options.
 --seed <integer> replays item-cues option order and eligible masking; the default seed is random and recorded outside the bundle in <bundle>-review/operator.json.
 --comments adds the designer's comments on the report section that shows that view (downloaded from report.html) to the reviewer's prompt.
@@ -128,12 +128,10 @@ if (command === "prepare" && rest.length === 2 && rest[0] === "recommendations")
 			schema: course.schema, studioVersion: course.studioVersion,
 			...(course.schema === "praxity-inspect/1" ? {
 				revision: course.revision,
-				...(course.projectionVersion === 2 ? {
-					projectionVersion: 2 as const,
-					mediaInventory: locateBlocks(course).flatMap((item) => (item.block.media ?? []).map((media) => ({ ref: item.ref, lesson: item.lessonNumber, page: item.page, location: item.block.location ?? null, ...media }))),
-					assessmentGroups: locateBlocks(course).filter((item) => item.block.assessmentGroup).map((item) => ({ ref: item.ref, location: item.block.location ?? null, ...item.block.assessmentGroup!, memberRefs: item.block.assessmentGroup!.memberRefs.map((sourceRef) => indexCourse(course).sourceBlock(sourceRef)?.ref ?? sourceRef) })),
-					unlinkedNarration: course.lessons.flatMap((lesson, l) => (lesson.unlinkedNarration ?? []).map((item) => ({ lesson: l + 1, lessonFile: lesson.file, ...item }))),
-				} : {}),
+				projectionVersion: 2 as const,
+				mediaInventory: locateBlocks(course).flatMap((item) => (item.block.media ?? []).map((media) => ({ ref: item.ref, lesson: item.lessonNumber, page: item.page, location: item.block.location ?? null, ...media }))),
+				assessmentGroups: locateBlocks(course).filter((item) => item.block.assessmentGroup).map((item) => ({ ref: item.ref, location: item.block.location ?? null, ...item.block.assessmentGroup!, memberRefs: item.block.assessmentGroup!.memberRefs.map((sourceRef) => indexCourse(course).sourceBlock(sourceRef)?.ref ?? sourceRef) })),
+				unlinkedNarration: course.lessons.flatMap((lesson, l) => (lesson.unlinkedNarration ?? []).map((item) => ({ lesson: l + 1, lessonFile: lesson.file, ...item }))),
 				places: buildPlaces(course, locateBlocks(course).map((item) => item.ref)),
 				unlinkedNarrationCount: course.lessons.reduce((sum, lesson) => sum + (lesson.unlinkedNarrationCount ?? 0), 0),
 			} : {}),

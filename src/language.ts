@@ -82,8 +82,6 @@ export interface ChannelLanguage {
 	sentences: number;
 	words: number;
 	medianLength: number | null;
-	p90Length: number | null;
-	longWordShare: number | null;
 	grade: number | null;
 	lengths: number[];
 	structure: StructureSummary | null;
@@ -358,17 +356,11 @@ export function languageView(course: Course): LanguageView {
 			const lengths = mine.map((sentence) => sentence.words).sort((a, b) => a - b);
 			const words = lengths.reduce((sum, n) => sum + n, 0);
 			const syllableCount = mine.reduce((sum, sentence) => sum + sentence.syllables, 0);
-			const long = mine.reduce(
-				(sum, sentence) => sum + (sentence.text.match(WORD) ?? []).filter((word) => syllables(word) >= 3).length,
-				0,
-			);
 			const structures = mine.flatMap((sentence) => sentence.structure ? [sentence.structure] : []);
 			return {
 				sentences: mine.length,
 				words,
 				medianLength: quantile(lengths, 0.5),
-				p90Length: quantile(lengths, 0.9),
-				longWordShare: words ? long / words : null,
 				grade:
 					english && words >= MIN_GRADE_WORDS
 						? 0.39 * (words / mine.length) + 11.8 * (syllableCount / words) - 15.59
@@ -847,7 +839,6 @@ svg .reference{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3}
 .key.median-key{width:2px;height:12px;background:var(--ink)}
 .longest{max-width:48rem;padding-left:1.4rem}.longest li{margin-bottom:.6rem}
 .longest q{display:block;margin:.1rem 0}
-section[aria-labelledby=language] td:nth-child(2),section[aria-labelledby=language] th[scope=row]{white-space:nowrap}
 .sentence-structure thead th.num{max-width:none}
 .share{color:var(--ink-2)}
 .review-group>summary{font-weight:600}

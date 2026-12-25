@@ -447,7 +447,7 @@ test("nonblank transcript text without a sentence still adds an empty transcript
 	const dots = languageView(retranscribed("..."));
 	const plain = languageView(retranscribed(null));
 	assert.deepEqual(dots.lessons.map((lesson) => lesson.channels.transcript?.sentences), [0, 0, 0, 0, 0, 0, 0, 0, 0]);
-	assert.deepEqual(dots.lessons[3]!.channels.transcript, { sentences: 0, words: 0, medianLength: null, p90Length: null, longWordShare: null, grade: null, lengths: [], structure: null, cohesion: { adjacentPairs: 0, overlapping: 0, causal: 0, contrastive: 0 } });
+	assert.deepEqual(dots.lessons[3]!.channels.transcript, { sentences: 0, words: 0, medianLength: null, grade: null, lengths: [], structure: null, cohesion: { adjacentPairs: 0, overlapping: 0, causal: 0, contrastive: 0 } });
 	assert.deepEqual(dots.vocabulary!.lessons[3]!.transcript, { words: 0, lessCommon: 0, rare: 0 });
 	assert.deepEqual(dots.lessons.map((lesson) => ({ ...lesson, channels: { screen: lesson.channels.screen, narration: lesson.channels.narration } })), plain.lessons);
 	const rendered = renderSentences(dots) + renderWords(dots);

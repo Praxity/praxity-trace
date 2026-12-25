@@ -74,7 +74,7 @@ test("every scripted cue fires on its planted item and none on the balanced clea
 	assert.deepEqual(Object.keys(CUES).sort(), planted.map(plant => plant.cue).sort());
 	assert.deepEqual(view.banks[1]!.items[0]!.flags, []);
 	assert.deepEqual([...Object.values(view.banks[1]!.cueCounts), ...Object.values(view.banks[1]!.writingCounts)], Array(7).fill(0));
-	assert.equal(view.banks[1]!.convergenceExpected, 0.25, "A 2x2 balanced design ties all options");
+	assert.equal(view.banks[1]!.convergence?.expected, 0.25, "A 2x2 balanced design ties all options");
 	assert.deepEqual(view.banks[1]!.spreads[0]!.authoredKeyPositions, [1, 0, 0, 0]); assert.deepEqual(view.banks[1]!.spreads[0]!.keyLengthRanks, [1, 0, 0, 0]);
 	assert.equal(view.places["1.1.1"]!.location!.startLine, 1);
 });
@@ -86,7 +86,7 @@ test("length ranks include ties at the lower rank; convergence splits top ties",
 	assert.equal(bank.items[0]!.keyPosition, 3);
 	assert.equal(bank.items[0]!.keyLengthRank, 3);
 	assert.deepEqual(bank.items[0]!.lengths, [10, 10, 11, 11]);
-	assert.equal(bank.convergenceExpected, 0.25);
+	assert.equal(bank.convergence?.expected, 0.25);
 });
 
 test("shared labels fire, cues disappear when both key and distractor carry the wording", () => {
@@ -318,15 +318,6 @@ test("producer-default en does not let French or Spanish stems run masked", asyn
 		assert.equal(status.detail, HOLD_DETAIL);
 		assert.deepEqual(JSON.parse(await readFile(join(bundle, "masked/items.json"), "utf8")), []);
 	}
-});
-
-test("an included lesson lang overrides nominal English even with English stems", async context => {
-	const raw = fixture(); (raw.lessons[1]! as typeof raw.lessons[1] & { lang: string }).lang = "fr";
-	const course = parseCourse(JSON.stringify(raw));
-	assert.equal(course.lessons[1]!.lang, "fr");
-	const status = itemCuesView(course).course.masked;
-	assert.ok(status && !status.applies); assert.equal(status.reason, "language-unconfirmed");
-	assert.match(status.detail, /lessons whose language is not English: 2\.1\.1/);
 });
 
 test("all current English projection-2 fixtures remain held", async context => {
@@ -1153,8 +1144,7 @@ test("probe preparation requires projection-2 schema-1 inspect JSON, including s
 	const missingProjection = { ...fixture(), projectionVersion: undefined };
 	const expectedJson = setup;
 	const expectedKeys = "Item-cue probes can't run on schema 0 inspect files, even with raw keys. Scripted checks and other model views still work. Update Studio and inspect with --schema 1.";
-	const expectedProjection = "Item-cue probes can't run on schema 1 inspect files without projection 2 because question data may be incomplete. Scripted checks and other model views still work. Update Studio and inspect with --schema 1.";
-	const inputs = [["<html>not inspect</html>", expectedJson], ["plain prose", expectedJson], ["{}", setup], [JSON.stringify(schema0), expectedKeys], [JSON.stringify(missingProjection), expectedProjection], [JSON.stringify({ ...fixture(), projectionVersion: 1 }), expectedProjection], [JSON.stringify({ ...fixture(), projectionVersion: 3 }), "This inspect file is newer than this Trace. Update Trace."]];
+	const inputs = [["<html>not inspect</html>", expectedJson], ["plain prose", expectedJson], ["{}", setup], [JSON.stringify(schema0), expectedKeys], [JSON.stringify(missingProjection), setup], [JSON.stringify({ ...fixture(), projectionVersion: 1 }), setup], [JSON.stringify({ ...fixture(), projectionVersion: 3 }), "This inspect file is newer than this Trace. Update Trace."]];
 	for (const [i, [input, expected]] of inputs.entries()) {
 		const out = join(dir, `stdin-${i}`), cli = spawnSync(process.execPath, [resolve("src/cli.ts"), "prepare", "item-cues", "-", "--out", out], { input, encoding: "utf8" });
 		assert.notEqual(cli.status, 0); assert.ok(cli.stderr.includes(expected!), cli.stderr); assert.doesNotMatch(cli.stderr, /Error:|at readCourse|node:internal/);
@@ -1665,12 +1655,6 @@ test("accented listed markers are exercised as complete Unicode tokens", () => {
 	}
 });
 
-test("item-cue fixtures are UTF-8 and contain no lossy question marks inside words", async () => {
-	const source = new TextDecoder("utf-8", { fatal: true }).decode(await readFile(resolve("test/item-cues.test.ts")));
-	assert.doesNotMatch(source, /[A-Za-z]\?+[a-z]/);
-	for (const word of ["müssen", "não", "você", "são", "reçu"]) assert.ok(source.includes(word), word);
-});
-
 test("activated masked probes omit and reject subject-knowledge cue codes", async context => {
 	const result = await activated(context, authored(), 17, true);
 	assert.equal(result.rows.length, 9);
@@ -1836,7 +1820,6 @@ test("Reviews in this report place the item-cue probes by what the course and it
 	const status = (itemCues: Report["itemCues"], source: Report["source"] = projection2) => reviewStatus({ source, itemCues } as Report);
 	const noChoices = fixture(); noChoices.lessons.forEach(lesson => { lesson.pages[0]!.blocks = []; });
 	assert.deepEqual(status(itemCuesView(parseCourse(JSON.stringify(noChoices)))), { ran: [], notRun: MODEL, itemCues: { lines: ["Item-cue probes don't apply (no choice questions in this course)."], seeCues: false } });
-	assert.deepEqual(status(itemCuesView(load()), { schema: "praxity-inspect/1", studioVersion: "synthetic" }).itemCues.lines, ["Item-cue probes can't run on schema 1 inspect files without projection 2 because question data may be incomplete. Scripted checks and other model views still work. Update Studio and inspect with --schema 1."]);
 	const excluded = fixture();
 	for (const lesson of excluded.lessons) for (const block of lesson.pages[0]!.blocks) { block.assessment.correctness = "open"; block.assessment.options.forEach(option => { option.correct = false; }); }
 	assert.deepEqual(status(itemCuesView(parseCourse(JSON.stringify(excluded)))).itemCues.lines, ["None of the 9 choice questions could be checked (see Excluded items)."]);

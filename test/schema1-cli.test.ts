@@ -9,7 +9,7 @@ import { courseHash, parseCourse } from "../src/inspect.ts";
 import { locateBlocks } from "../src/places.ts";
 import { parseConcepts, PROMPT_VERSION } from "../src/concepts.ts";
 
-const fixture = readFileSync(new URL("fixtures/examples.schema1.inspect.json", import.meta.url), "utf8");
+const fixture = readFileSync(new URL("fixtures/examples.projection2.inspect.json", import.meta.url), "utf8");
 const scratch = join(tmpdir(), "codex-schema1");
 function directory() {
 	mkdirSync(scratch, { recursive: true });
@@ -44,7 +44,7 @@ test("real Studio schema 1 fixture reaches every prepare bundle and report, and 
 			assert.match(readFileSync(join(bundle, "course.md"), "utf8"), /Workspace Safety Starter/);
 		}
 		const answerPath = join(out, "concepts", "answer.json");
-		writeFileSync(answerPath, JSON.stringify({ view: "concepts", promptVersion: PROMPT_VERSION, courseHash: expected, model: "test", concepts: [], interpretation: [] }));
+		writeFileSync(answerPath, JSON.stringify({ view: "concepts", promptVersion: `${PROMPT_VERSION}-projection-2`, courseHash: expected, model: "test", concepts: [], interpretation: [] }));
 		cli(["report", path, "--out", out, "--concepts", answerPath], fixture);
 		const html = readFileSync(join(out, "report.html"), "utf8");
 		const previews = JSON.parse(html.match(/<script type="application\/json" id="page-previews">([^<]*)<\/script>/)![1]!);
@@ -87,7 +87,7 @@ test("live Studio runs: transient IDs, revision freshness, Unicode and CRLF coor
 	assert.notEqual(first, second, "unsaved identities differ across producer processes");
 	assert.equal(courseHash(course), courseHash(parseCourse(second)));
 	assert.deepEqual(refs(first), refs(second));
-	const answer = JSON.stringify({ view: "concepts", promptVersion: course.projectionVersion === 2 ? `${PROMPT_VERSION}-projection-2` : PROMPT_VERSION, courseHash: courseHash(course), model: "test", concepts: [], interpretation: [] });
+	const answer = JSON.stringify({ view: "concepts", promptVersion: `${PROMPT_VERSION}-projection-2`, courseHash: courseHash(course), model: "test", concepts: [], interpretation: [] });
 	assert.doesNotThrow(() => parseConcepts(answer, parseCourse(second)));
 	const hashes = (json: string) => parseCourse(json).lessons.map((l) => l.sha256);
 	writeFileSync(join(courseDir, "narration.yaml"), "version: 1\nlessons:\n  minimal.prax:\n    enabled: false\n");

@@ -1,21 +1,16 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { test } from "node:test";
 import { chromium } from "playwright";
+import { hasChromium, root } from "./browser.ts";
 import { parseComments } from "../src/comments.ts";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-
 test("larger report keeps visual tables decorative and disclosures reachable", { timeout: 60_000 }, async context => {
-	if (!existsSync(chromium.executablePath())) {
-		if (process.env.TRACE_SKIP_BROWSER === "1") { context.skip("Chromium executable missing; explicit TRACE_SKIP_BROWSER=1"); return; }
-		assert.fail("Playwright Chromium is missing. Run pnpm exec playwright install chromium.");
-	}
+	if (!hasChromium(context)) return;
 	const directory = await mkdtemp(join(tmpdir(), "trace-larger-accessibility-"));
 	context.after(() => rm(directory, { recursive: true, force: true }));
 	const fixture = JSON.parse(await readFile(join(root, "test/fixtures/lantern-marsh/inspect.json"), "utf8"));

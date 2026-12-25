@@ -35,7 +35,6 @@ export interface Page {
 
 export interface Lesson {
 	language?: unknown;
-	lang?: string;
 	narration?: TypedNarration[];
 	unlinkedNarrationCount?: number;
 	unlinkedNarration?: TypedNarration[];
@@ -129,8 +128,7 @@ export function courseHash(course: Course): string {
 }
 
 function parseTypedCourse(root: Record<string, unknown>): Course {
-	if (root.projectionVersion !== undefined && root.projectionVersion !== 2) fail("$.projectionVersion", "2 or absent for earlier schema 1");
-	const expanded = root.projectionVersion === 2;
+	if (root.projectionVersion !== 2) fail("$.projectionVersion", "2; if it is missing, inspect the course again with --schema 1");
 	const refs = new Set<string>();
 	const ref = (value: unknown, at: string) => {
 		const result = string(value, at);
@@ -168,7 +166,6 @@ function parseTypedCourse(root: Record<string, unknown>): Course {
 		return { value: string(raw.value, `${at}.value`), format: raw.format as FormattedText["format"] };
 	};
 	const narrationEvidence = (raw: Record<string, unknown>, at: string) => {
-		if (!expanded) return {};
 		const duration = raw.duration === null ? null : object(raw.duration, `${at}.duration`);
 		if (duration && (duration.provenance !== "sidecar-recorded" || duration.measurement !== "unknown" || duration.isFullFileDuration !== false)) fail(`${at}.duration`, "sidecar-recorded duration with unknown measurement and non-full-file status");
 		return {
@@ -209,19 +206,19 @@ function parseTypedCourse(root: Record<string, unknown>): Course {
 				blockPages.set(blockRef, page);
 				if (rawBlock.type === "assessment") assessmentRefs.add(blockRef);
 				let assessment: TypedAssessment | undefined;
-				if (expanded && rawBlock.assessment !== undefined) {
+				if (rawBlock.assessment !== undefined) {
 					const raw = object(rawBlock.assessment, `${where}.assessment`), score = object(raw.scoring, `${where}.assessment.scoring`);
 					if (!["keyed", "open", "unavailable"].includes(raw.correctness as string)) fail(`${where}.assessment.correctness`, "keyed, open or unavailable");
 					if (raw.shuffle !== undefined) boolean(raw.shuffle, `${where}.assessment.shuffle`);
 					assessment = { ...raw, responseType: string(raw.responseType, `${where}.assessment.responseType`), correctness: raw.correctness as TypedAssessment["correctness"], scoring: { gradingMode: string(score.gradingMode, `${where}.assessment.scoring.gradingMode`), scored: boolean(score.scored, `${where}.assessment.scoring.scored`), points: score.points === null ? null : finite(score.points, `${where}.assessment.scoring.points`), required: boolean(score.required, `${where}.assessment.scoring.required`), attempts: integer(score.attempts, `${where}.assessment.scoring.attempts`, 0), feedbackMode: optional(score.feedbackMode, `${where}.assessment.scoring.feedbackMode`) } };
 				}
 				let assessmentGroup: TypedAssessmentGroup | undefined;
-				if (expanded && rawBlock.assessmentGroup !== undefined) {
+				if (rawBlock.assessmentGroup !== undefined) {
 					const raw = object(rawBlock.assessmentGroup, `${where}.assessmentGroup`);
 					if (raw.aggregation !== "mean-of-scored-member-percentages") fail(`${where}.assessmentGroup.aggregation`, "mean-of-scored-member-percentages");
 					assessmentGroup = { memberRefs: array(raw.memberRefs, `${where}.assessmentGroup.memberRefs`).map((v, i) => string(v, `${where}.assessmentGroup.memberRefs[${i}]`)), unresolvedMemberCount: integer(raw.unresolvedMemberCount, `${where}.assessmentGroup.unresolvedMemberCount`, 0), mode: string(raw.mode, `${where}.assessmentGroup.mode`), requireAll: boolean(raw.requireAll, `${where}.assessmentGroup.requireAll`), passingScore: raw.passingScore === null ? null : finite(raw.passingScore, `${where}.assessmentGroup.passingScore`), pointsOverride: raw.pointsOverride === null ? null : finite(raw.pointsOverride, `${where}.assessmentGroup.pointsOverride`), aggregation: raw.aggregation };
 				}
-				const media = expanded && rawBlock.media !== undefined ? array(rawBlock.media, `${where}.media`).map((value, i): TypedMedia => {
+				const media = rawBlock.media !== undefined ? array(rawBlock.media, `${where}.media`).map((value, i): TypedMedia => {
 					const at = `${where}.media[${i}]`, raw = object(value, at);
 					return { kind: string(raw.kind, `${at}.kind`), source: asset(raw.source, `${at}.source`), alt: optional(raw.alt, `${at}.alt`), decorative: boolean(raw.decorative, `${at}.decorative`), description: formatted(raw.description, `${at}.description`), caption: formatted(raw.caption, `${at}.caption`), transcript: formatted(raw.transcript, `${at}.transcript`), captionTracks: array(raw.captionTracks, `${at}.captionTracks`).map((value, j) => { const path = `${at}.captionTracks[${j}]`, track = object(value, path); return { source: asset(track.source, `${path}.source`), language: optional(track.language, `${path}.language`), label: optional(track.label, `${path}.label`), kind: optional(track.kind, `${path}.kind`), default: boolean(track.default, `${path}.default`) }; }) };
 			}) : undefined;
@@ -244,19 +241,17 @@ function parseTypedCourse(root: Record<string, unknown>): Course {
 			(owner.data.typedNarrations as TypedNarration[]).push(item);
 			return item;
 		});
-		const unlinkedNarration = expanded ? array(raw.unlinkedNarration, `${at}.unlinkedNarration`).map((value, n): TypedNarration => {
+		const unlinkedNarration = array(raw.unlinkedNarration, `${at}.unlinkedNarration`).map((value, n): TypedNarration => {
 			const path = `${at}.unlinkedNarration[${n}]`, item = object(value, path), base = text(value, path), anchor = item.unresolvedAnchor === undefined ? undefined : object(item.unresolvedAnchor, `${path}.unresolvedAnchor`);
 			if (base.role !== "narration" || base.format !== "plain" || item.blockRef !== null || item.pageRef !== null || item.origin !== "sidecar") fail(path, "unlinked sidecar narration without current block or page refs");
 			return { ...base, blockRef: null, pageRef: null, origin: "sidecar", disabled: boolean(item.disabled, `${path}.disabled`), ...(anchor && { unresolvedAnchor: { kind: string(anchor.kind, `${path}.unresolvedAnchor.kind`), type: optional(anchor.type, `${path}.unresolvedAnchor.type`), page: anchor.page === null ? null : integer(anchor.page, `${path}.unresolvedAnchor.page`), label: optional(anchor.label, `${path}.unresolvedAnchor.label`) } }), ...narrationEvidence(item, path) };
-		}) : undefined;
+		});
 		const unlinkedNarrationCount = integer(raw.unlinkedNarrationCount, `${at}.unlinkedNarrationCount`, 0);
-		if (expanded && unlinkedNarrationCount !== unlinkedNarration?.length) fail(`${at}.unlinkedNarrationCount`, "the number of unlinked entries");
+		if (unlinkedNarrationCount !== unlinkedNarration.length) fail(`${at}.unlinkedNarrationCount`, "the number of unlinked entries");
 		for (const page of pages) for (const block of page.blocks) for (const member of block.assessmentGroup?.memberRefs ?? []) if (!assessmentRefs.has(member)) fail(`${at}.pages.assessmentGroup.memberRefs`, "an assessment block in this lesson");
-		return { file, ...(raw.language === undefined ? {} : { language: raw.language }), ...(raw.lang == null ? {} : { lang: string(raw.lang, `${at}.lang`) }), title: string(raw.title, `${at}.title`), sha256: string(raw.sha256, `${at}.sha256`), pages, narration, unlinkedNarrationCount, unlinkedNarration };
+		return { file, ...(raw.language === undefined ? {} : { language: raw.language }), title: string(raw.title, `${at}.title`), sha256: string(raw.sha256, `${at}.sha256`), pages, narration, unlinkedNarrationCount, unlinkedNarration };
 	});
-	return { schema: "praxity-inspect/1", ...(expanded ? { projectionVersion: 2 as const } : {}), revision, studioVersion: string(root.studioVersion, "$.studioVersion"), course: { title: string(metadata.title, "$.course.title"), locale: metadata.locale == null ? "" : string(metadata.locale, "$.course.locale"), ...(metadata.language === undefined ? {} : { language: metadata.language }) }, lessons };
+	return { schema: "praxity-inspect/1", projectionVersion: 2, revision, studioVersion: string(root.studioVersion, "$.studioVersion"), course: { title: string(metadata.title, "$.course.title"), locale: metadata.locale == null ? "" : string(metadata.locale, "$.course.locale"), ...(metadata.language === undefined ? {} : { language: metadata.language }) }, lessons };
 }
 
-export const TYPED_LIMITS = "Partial text projection: unsupported blocks may contain additional text or media. Correct answers and scoring are unknown; assessments are not automatically classified as activities or knowledge checks. Media details and audio durations are unknown. Narration time is estimated from enabled resolved scripts; disabled and unlinked scripts are excluded. Feedback is separate from on-screen prose counts. Reading and course timing omit unprojected content and media playback.";
-export const EXPANDED_LIMITS = "Partial text projection: unsupported blocks may contain additional prose or media. Assessment correctness and scoring reflect authored source and course/lesson defaults, not workspace settings; open or unsupported correctness stays unknown. Media sources and asset status are known, but remote contents, caption-track prose, and audio/video playback lengths are not measured. Stored narration durations are sidecar-recorded alignment endpoints, not measured full-file durations; narration time remains a script estimate at 150 words per minute. Disabled and unlinked scripts are excluded from spoken counts. Feedback, glossary definitions, media alternatives and transcripts are separate from on-screen prose. Transcript prose has its own channel and adds no narration or playback time. Reading and course timing omit unprojected content and media playback.";
-export const typedLimits = (projectionVersion?: number) => projectionVersion === 2 ? EXPANDED_LIMITS : TYPED_LIMITS;
+export const TYPED_LIMITS = "Partial text projection: unsupported blocks may contain additional prose or media. Assessment correctness and scoring reflect authored source and course/lesson defaults, not workspace settings; open or unsupported correctness stays unknown. Media sources and asset status are known, but remote contents, caption-track prose, and audio/video playback lengths are not measured. Stored narration durations are sidecar-recorded alignment endpoints, not measured full-file durations; narration time remains a script estimate at 150 words per minute. Disabled and unlinked scripts are excluded from spoken counts. Feedback, glossary definitions, media alternatives and transcripts are separate from on-screen prose. Transcript prose has its own channel and adds no narration or playback time. Reading and course timing omit unprojected content and media playback.";
