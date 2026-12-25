@@ -129,6 +129,7 @@ export function parseAlignment(json: string, course: Course, source = "answer.js
 		};
 	});
 	const objectiveIds = new Set(objectives.map((objective) => objective.id));
+	if (objectiveIds.size !== objectives.length) problem("objective ids must be unique");
 	for (const objective of objectives) {
 		if (objective.parent !== null && (objective.parent === objective.id || !objectiveIds.has(objective.parent))) {
 			problem(`objective ${objective.id} has parent ${objective.parent}, which is not another stated objective`);
