@@ -11,7 +11,6 @@ import { reviewStatus } from "../src/sections.ts";
 
 const HTML = "Item-cue probes can't run on HTML exports. Scripted checks and other model views still work. For Studio courses, inspect with --schema 1.";
 const SCHEMA0 = "Item-cue probes can't run on schema 0 inspect files, even with raw keys. Scripted checks and other model views still work. Update Studio and inspect with --schema 1.";
-const PROJECTION = "Item-cue probes can't run on schema 1 inspect files without projection 2 because question data may be incomplete. Scripted checks and other model views still work. Update Studio and inspect with --schema 1.";
 const esc = (text: string) => text.replace(/'/g, "&#39;");
 const visible = (html: string) => html.replace(/<details class="method"[^]*?<\/details>/g, "");
 
@@ -41,19 +40,14 @@ test("unsupported inputs give one input explanation and no probe or language adv
 	const schema0 = report(context, "test/fixtures/examples.inspect.json");
 	assert.ok(schema0.head.includes(esc(SCHEMA0)));
 	assert.doesNotMatch(schema0.head, /no choice questions in this course/);
-	const projection = report(context, "test/fixtures/examples.schema1.inspect.json");
-	const excluded = projection.json.itemCues.excludedCount;
-	assert.ok(excluded > 0);
-	assert.ok(projection.head.endsWith(`${esc(PROJECTION)} None of the ${excluded} found choice questions could be checked (see Excluded items).`), projection.head);
-	assert.ok(projection.section("item-cues").includes(esc(PROJECTION)));
-	assert.doesNotMatch(projection.html, /lang: en|locale: en|Ask your AI assistant to run/);
 	const none = { course: { count: 0 }, excluded: [] } as unknown as Report["itemCues"];
-	assert.deepEqual(reviewStatus({ source: { schema: "praxity-inspect/1", studioVersion: "synthetic" }, itemCues: none } as Report).itemCues.lines, [PROJECTION, "No checkable choice questions were found in this input (HTML and older inspect files can omit question data)."]);
+	assert.deepEqual(reviewStatus({ source: { schema: "praxity-inspect/0", studioVersion: "synthetic" }, itemCues: none } as Report).itemCues.lines, [SCHEMA0, "No checkable choice questions were found in this input (HTML and older inspect files can omit question data)."]);
+	const excluded = { course: { count: 0 }, excluded: [{}, {}] } as unknown as Report["itemCues"];
+	assert.deepEqual(reviewStatus({ source: { schema: "praxity-inspect/0", studioVersion: "synthetic" }, itemCues: excluded } as Report).itemCues.lines, [SCHEMA0, "None of the 2 found choice questions could be checked (see Excluded items)."]);
 	assert.deepEqual(reviewStatus({ source: { schema: "praxity-inspect/1", studioVersion: "synthetic", projectionVersion: 2 }, itemCues: none } as Report).itemCues.lines, ["Item-cue probes don't apply (no choice questions in this course)."]);
 	const prepare = (input: string) => spawnSync(process.execPath, ["src/cli.ts", "prepare", "item-cues", input, "--out", join(tmpdir(), "trace-never-written")], { encoding: "utf8" }).stderr.trim();
 	assert.equal(prepare("test/fixtures/html/studio"), HTML);
 	assert.equal(prepare("test/fixtures/examples.inspect.json"), SCHEMA0);
-	assert.equal(prepare("test/fixtures/examples.schema1.inspect.json"), PROJECTION);
 });
 
 test("a projection 2 course with unconfirmed English names the blocked banks and warns beside English measures", (context) => {

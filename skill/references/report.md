@@ -8,7 +8,7 @@ Structure contains Anatomy and Pace. Objective groups belong to the Pages view, 
 
 `pages[]` holds one record per page, in course order: `lesson`, `page`, `title`, the source pointer `file` and `line` (the page's first block), the page roles `introduction`, `review` and `practice`, `words`, `seconds` (the longer of reading and narration time), `blocks` (counts by what learners do, keyed as in Anatomy), `long`, `passive` and `rare` (the wording counts; `language.pages` lists the sentences and words behind them), and `itemsChecked`, `cueToKey` and `optionWording` (from Item cues). A count is `null` when it doesn't apply, such as item counts on a page with no choice question, or when its rule couldn't run; `limits` then names the reason for that field. `limits.cueToKey` on a number means only duplicate options were checked. The record has no totals; read each count on its own.
 
-Schema 1's text projection is partial. Earlier schema 1 output has no correctness or scoring; projection 2 supplies authored correctness and scoring separately. Narration times are script estimates; stored sidecar endpoints don't establish full-file duration. Studio refs are snapshot addresses, so find content through Trace source pointers and the lesson line ranges. Schema 0, from older Studio builds' plain `praxity inspect <course-dir>`, is still accepted.
+Schema 1's text projection is partial. It supplies authored correctness and scoring separately. Narration times are script estimates; stored sidecar endpoints don't establish full-file duration. Studio refs are snapshot addresses, so find content through Trace source pointers and the lesson line ranges. Schema 0, which plain `praxity inspect <course-dir>` writes, is also accepted.
 
 ## Objective levels
 

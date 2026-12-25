@@ -1,6 +1,7 @@
 {
   "ok": true,
   "schema": "praxity-inspect/1",
+  "projectionVersion": 2,
   "studioVersion": "synthetic",
   "revision": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
   "course": {
@@ -13,6 +14,7 @@
       "id": null,
       "title": "Policy",
       "sha256": "synthetic-policy",
+      "unlinkedNarration": [],
       "unlinkedNarrationCount": 0,
       "narration": [],
       "pages": [
@@ -181,6 +183,7 @@
       "id": null,
       "title": "Policy practice",
       "sha256": "synthetic-policy-practice",
+      "unlinkedNarration": [],
       "unlinkedNarrationCount": 0,
       "narration": [],
       "pages": [

@@ -12,7 +12,7 @@ import { courseHash, parseCourse } from "../src/inspect.ts";
 const fixture = (name: string) => readFileSync(new URL(`fixtures/objective-levels/${name}.json`, import.meta.url), "utf8");
 const input = fixture("inspect");
 const course = parseCourse(input);
-const answerJson = JSON.stringify({ ...JSON.parse(fixture("answer")), promptVersion: PROMPT_VERSION, courseHash: courseHash(course) });
+const answerJson = JSON.stringify({ ...JSON.parse(fixture("answer")), promptVersion: `${PROMPT_VERSION}-projection-2`, courseHash: courseHash(course) });
 const answer = parseAlignment(answerJson, course);
 
 const expectedLevels = [

@@ -27,8 +27,6 @@ export interface Comment {
 	note: string;
 }
 
-const positive = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0;
-
 export function isSentenceId(value: unknown): value is string {
 	return typeof value === "string" && /^(?:[1-9]\d*\.[1-9]\d*\.[sntq]|L[1-9]\d*\.p[1-9]\d*\.s)[1-9]\d*$/.test(value);
 }
@@ -76,19 +74,6 @@ export function commentsFile(value: unknown): CommentsFile {
 export function parseComments(json: string, source = "comments.json"): CommentsFile {
 	const value = parseJson(json, source);
 	return commentsFile(value);
-}
-
-export function sourceFromTitle(title: string): Comment["source"] {
-	const part = title.split("·").at(-1)?.trim() ?? "";
-	const match = /^(.*\S):(\d+)$/.exec(part);
-	return match && positive(Number(match[2])) ? { file: match[1]!, line: Number(match[2]) } : null;
-}
-
-export function quoteContext(text: string, start: number, end: number): NonNullable<Comment["quote"]> {
-	if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || end > text.length || start >= end) {
-		throw new Error("Invalid quote range");
-	}
-	return { exact: text.slice(start, end), prefix: text.slice(Math.max(0, start - 32), start), suffix: text.slice(end, end + 32) };
 }
 
 function clipped(value: string | null | undefined, length = 90): string | null {

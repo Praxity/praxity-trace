@@ -122,7 +122,7 @@ test("feedback distinguishes supplied prose, empty fields and absent fields in b
 });
 
 test("partial absence claims point to coverage while complete inputs retain their wording", () => {
-	for (const file of ["examples.inspect.json", "examples.schema1.inspect.json", "examples.projection2.inspect.json"]) {
+	for (const file of ["examples.inspect.json", "examples.projection2.inspect.json"]) {
 		const course = load(file), partial = course.schema === "praxity-inspect/1";
 		const blocks = locateBlocks(course), check = blocks.find(item => item.block.type === "assessment")!;
 		const context = links(course, review([knowledge(check.ref)], [objective("O1", blocks[0]!.ref)]));
@@ -194,8 +194,8 @@ test("instruction nested inside an accordion counts as behind a click in schema 
 	const location = { file: "a.prax", startLine: 1, endLine: 1 };
 	const text = (ref: string, role: string, value: string) => ({ ref, role, value, format: "plain", location });
 	const course = parseCourse(JSON.stringify({
-		ok: true, schema: "praxity-inspect/1", studioVersion: "0.2.0", revision: "a".repeat(64), course: { title: "Nested", locale: "en" },
-		lessons: [{ file: "a.prax", id: null, title: "A", sha256: "x", unlinkedNarrationCount: 0, narration: [], pages: [
+		ok: true, schema: "praxity-inspect/1", projectionVersion: 2, studioVersion: "0.2.0", revision: "a".repeat(64), course: { title: "Nested", locale: "en" },
+		lessons: [{ file: "a.prax", id: null, title: "A", sha256: "x", unlinkedNarrationCount: 0, unlinkedNarration: [], narration: [], pages: [
 			{ ref: "p1", id: null, number: 1, title: "Teach", blocks: [
 				{ ref: "acc", parentRef: null, id: null, type: "accordion", coverage: "container", location, texts: [text("acc/label", "heading", "More")] },
 				{ ref: "inner", parentRef: "acc", id: null, type: "text", coverage: "text", location, texts: [text("inner/body", "body", "Hidden detail.")] },
@@ -232,8 +232,8 @@ test("instruction nested inside a schema 1 sequence follows page position", () =
 	const location = { file: "gauge.prax", startLine: 1, endLine: 1 };
 	const text = (ref: string, role: string, value: string) => ({ ref, role, value, format: "plain", location });
 	const course = parseCourse(JSON.stringify({
-		ok: true, schema: "praxity-inspect/1", studioVersion: "test", revision: "a".repeat(64), course: { title: "Flood gauge", locale: "en" },
-		lessons: [{ file: "gauge.prax", id: null, title: "Flood gauge", sha256: "x", unlinkedNarrationCount: 0, narration: [], pages: [
+		ok: true, schema: "praxity-inspect/1", projectionVersion: 2, studioVersion: "test", revision: "a".repeat(64), course: { title: "Flood gauge", locale: "en" },
+		lessons: [{ file: "gauge.prax", id: null, title: "Flood gauge", sha256: "x", unlinkedNarrationCount: 0, unlinkedNarration: [], narration: [], pages: [
 			{ ref: "p1", id: null, number: 1, title: "Teach and check", blocks: [
 				{ ref: "seq", parentRef: null, id: null, type: "sequence", coverage: "container", location, texts: [text("seq/label", "heading", "Read the gauge")] },
 				{ ref: "inner", parentRef: "seq", id: null, type: "text", coverage: "text", location, texts: [text("inner/body", "body", "Read the flood gauge against the safe band.")] },

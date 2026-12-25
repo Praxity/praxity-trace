@@ -256,11 +256,6 @@ function supportStrip(view: AlignmentView): string {
 }
 
 
-const dot = (count: number) =>
-	count
-		? `<svg width="20" height="20" role="img" aria-label="${count}"><circle class="level-dot" cx="10" cy="10" r="${Math.min(9, 3 * Math.sqrt(count)).toFixed(1)}"/></svg>`
-		: "";
-
 type Taxonomy = "bloom" | "fink" | "gagne";
 const TAXONOMY_NAME: Record<Taxonomy, string> = { bloom: "Bloom level", fink: "Fink dimension", gagne: "Gagné capability" };
 
@@ -415,7 +410,6 @@ ${generatedSummary(view.model, view.interpretation.map((item) => `<li>${esc(item
 export const ALIGNMENT_STYLE = `
 .matrix th[scope=row]{font-weight:400;min-width:16rem;max-width:22rem;font-size:.875rem;line-height:1.35}
 .matrix .num{padding:.3rem .35rem}.matrix thead .num{font-size:.8125rem}
-.matrix thead .count-head{vertical-align:bottom;line-height:1.15;min-width:4.5rem;white-space:nowrap}
 .matrix .oid{font-weight:600}
 tr.no-evidence>th[scope=row]{box-shadow:inset 4px 0 0 var(--look)}
 .key.no-evidence-key{width:4px;background:var(--look);border-radius:0}
@@ -444,7 +438,6 @@ svg .check-tick{fill:var(--accent)}
 .key.support-key{border-radius:50%;border:1.5px solid var(--ink);width:9px;height:9px}
 .levels th[scope=row],.levels th[scope=rowgroup]{min-width:0;font-size:.875rem;font-weight:400}
 .levels th[scope=rowgroup]{font-weight:600;vertical-align:top}
-.levels .framework-start>*{border-top:1px solid var(--axis)}
 .levels td.cell{text-align:center;min-width:2.2rem}
 svg .level-dot{fill:var(--accent)}
 .objectives th[scope=row]{font-weight:400;max-width:26rem}
