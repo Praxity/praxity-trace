@@ -112,6 +112,15 @@ test("producer revisions reject answers after media, lesson and sidecar changes"
 	assert.equal(parseCourse(fixture("smoke.projection2.sidecar")).lessons[0]!.sha256, base.lessons[0]!.sha256);
 });
 
+test("reads an unlinked script as current Studio writes it, with a target instead of an anchor", () => {
+	const input = JSON.parse(fixture("smoke.projection2.sidecar")), script = input.lessons[0].unlinkedNarration[0];
+	delete script.unresolvedAnchor;
+	script.unresolvedTarget = { id: "11111111-1111-4111-8111-111111111111", role: "body" };
+	const course = parseCourse(JSON.stringify(input));
+	assert.equal(course.lessons[0]!.unlinkedNarration![0]!.value, "A revised unresolved narration script.");
+	assert.equal(course.lessons[0]!.unlinkedNarration![0]!.unresolvedAnchor, undefined);
+});
+
 const producer = process.env.TRACE_STUDIO_CLI;
 const source = process.env.TRACE_SMOKE_COURSE;
 test("unchanged input has stable producer revision and refs across independent runs", { skip: !producer || !source }, () => {

@@ -26,6 +26,10 @@ Insert `COMMENTS_MARKUP` near the top of `.report-content`, inside `.viz-root`, 
 
 Run `commentsClient` after the report script has copied title text to `data-tip`. Separate adjacent element text so an objective ID and its statement do not run together. Build icon buttons from the report template because icons are drawn at report generation time. Place the selection button above its mark because page previews open below.
 
+### `src/comments.ts`: `openComments`
+
+When the browser holds comments this version can't read, Trace leaves them where they are and keeps new comments under a second storage key, so a version that can read them still finds them. Self-contained apart from `commentsFile`, because the browser inlines both.
+
 ### `src/comments.ts`: `rowText`
 
 Separate the text of adjacent elements, which textContent runs together.

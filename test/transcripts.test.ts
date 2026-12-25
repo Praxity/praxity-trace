@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -182,6 +182,35 @@ test("all shared-guide prompts advance, and stale versions or interpretation fin
 			const oldHash = createHash("sha256").update(`trace-inspect/${version}\0${course.revision}`).digest("hex");
 			assert.notEqual(courseHash(course), oldHash);
 			assert.throws(() => readAnswer(JSON.stringify({ view: "terms", promptVersion: "terms/3-projection-2", courseHash: oldHash }), course, "terms", "terms/3"), /different course revision/);
+		}
+	} finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+for (const layout of ["ordinary", "deck", "page"]) test(`${layout} HTML reads a caption file only when its real location is inside the course folder`, async () => {
+	const dir = await realpath(await mkdtemp(join(tmpdir(), "trace-caption-location-")));
+	try {
+		const course = join(dir, "course"), outside = join(dir, "course-notes");
+		await mkdir(join(course, "real"), { recursive: true });
+		await mkdir(outside);
+		const vtt = (prose: string) => `WEBVTT\n\n00:00:00.000 --> 00:00:01.000\n${prose}\n`;
+		await writeFile(join(outside, "private.vtt"), vtt("Outside words."));
+		await writeFile(join(course, "real", "inside.vtt"), vtt("Inside words."));
+		const folderLink = process.platform === "win32" ? "junction" : "dir";
+		await symlink(outside, join(course, "linked"), folderLink);
+		await symlink(join(course, "real"), join(course, "alias"), folderLink);
+		await symlink(course, join(dir, "course-link"), folderLink);
+		const tracks = ["linked/private.vtt", "../course-notes/private.vtt", "alias/inside.vtt"];
+		if (process.platform !== "win32") {
+			await symlink(join(outside, "private.vtt"), join(course, "file-link.vtt"));
+			tracks.push("file-link.vtt");
+		}
+		const media = `<video>${tracks.map(src => `<track kind="captions" src="${src}">`).join("")}</video>`;
+		const body = layout === "ordinary" ? media : `<div data-block-id="video-block" data-block-type="video">${media}</div>`;
+		const config = layout === "page" ? '<script id="praxity-config" type="application/json">{"pageId":"p1","lessonId":"l1","currentPage":1,"blocks":[]}</script>' : "";
+		await writeFile(join(course, "index.html"), `<!doctype html><html><head><title>Captions</title></head><body>${config}<main>${layout === "deck" ? `<article class="deck-slide">${body}</article>` : body}</main></body></html>`);
+		for (const folder of [course, join(dir, "course-link")]) {
+			const block = locateBlocks(await readHtmlCourse(folder))[0]!.block;
+			assert.deepEqual(transcripts(block), [{ text: "Inside words.", origin: "caption-track", kind: "video" }]);
 		}
 	} finally { await rm(dir, { recursive: true, force: true }); }
 });

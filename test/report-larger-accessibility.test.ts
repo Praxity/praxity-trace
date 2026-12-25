@@ -182,7 +182,7 @@ test("larger report keeps visual tables decorative and disclosures reachable", {
 				localStorage.setItem(key!, JSON.stringify(file));
 			}, stored[0]!);
 			await page.reload();
-			assert.equal(await page.locator("#comments-status").textContent(), "Stored comments could not be read.");
+			assert.equal(await page.locator("#comments-status").textContent(), "Stored comments could not be read. They are still saved in this browser.");
 			assert.equal(await page.locator("#comments-open").getAttribute("aria-label"), "Comments, 0");
 			await page.evaluate(() => localStorage.clear());
 		});

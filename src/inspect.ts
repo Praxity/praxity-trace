@@ -242,9 +242,9 @@ function parseTypedCourse(root: Record<string, unknown>): Course {
 			return item;
 		});
 		const unlinkedNarration = array(raw.unlinkedNarration, `${at}.unlinkedNarration`).map((value, n): TypedNarration => {
-			const path = `${at}.unlinkedNarration[${n}]`, item = object(value, path), base = text(value, path), anchor = object(item.unresolvedAnchor, `${path}.unresolvedAnchor`);
+			const path = `${at}.unlinkedNarration[${n}]`, item = object(value, path), base = text(value, path), anchor = item.unresolvedAnchor === undefined ? undefined : object(item.unresolvedAnchor, `${path}.unresolvedAnchor`);
 			if (base.role !== "narration" || base.format !== "plain" || item.blockRef !== null || item.pageRef !== null || item.origin !== "sidecar") fail(path, "unlinked sidecar narration without current block or page refs");
-			return { ...base, blockRef: null, pageRef: null, origin: "sidecar", disabled: boolean(item.disabled, `${path}.disabled`), unresolvedAnchor: { kind: string(anchor.kind, `${path}.unresolvedAnchor.kind`), type: optional(anchor.type, `${path}.unresolvedAnchor.type`), page: anchor.page === null ? null : integer(anchor.page, `${path}.unresolvedAnchor.page`), label: optional(anchor.label, `${path}.unresolvedAnchor.label`) }, ...narrationEvidence(item, path) };
+			return { ...base, blockRef: null, pageRef: null, origin: "sidecar", disabled: boolean(item.disabled, `${path}.disabled`), ...(anchor && { unresolvedAnchor: { kind: string(anchor.kind, `${path}.unresolvedAnchor.kind`), type: optional(anchor.type, `${path}.unresolvedAnchor.type`), page: anchor.page === null ? null : integer(anchor.page, `${path}.unresolvedAnchor.page`), label: optional(anchor.label, `${path}.unresolvedAnchor.label`) } }), ...narrationEvidence(item, path) };
 		});
 		const unlinkedNarrationCount = integer(raw.unlinkedNarrationCount, `${at}.unlinkedNarrationCount`, 0);
 		if (unlinkedNarrationCount !== unlinkedNarration.length) fail(`${at}.unlinkedNarrationCount`, "the number of unlinked entries");

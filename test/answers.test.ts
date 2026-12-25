@@ -42,3 +42,10 @@ test("alignment covers each assessment in the bundle inventory once and keeps ex
 	assert.throws(() => parseAlignment(alignment(ASSESSMENTS.slice(1).map(ref => check(ref))), course), /checks must list assessment 1\.3\.3 exactly once/);
 	assert.throws(() => parseAlignment(alignment([...ASSESSMENTS.map(ref => check(ref)), check("8.3.3", "reflection")]), course), /checks must list assessment 8\.3\.3 exactly once/);
 });
+
+test("alignment rejects an answer that gives two objectives the same id", () => {
+	const objective = (id: string, text: string) => ({ id, text, ref: "1.1.1" });
+	const answer = (ids: string[]) => JSON.stringify({ ...JSON.parse(alignment(ASSESSMENTS.map(ref => check(ref)))), objectives: ids.map((id, i) => objective(id, `Objective ${i}`)) });
+	assert.equal(parseAlignment(answer(["O1", "O2"]), course).objectives.length, 2);
+	assert.throws(() => parseAlignment(answer(["O1", "O1"]), course), /objective ids must be unique/);
+});

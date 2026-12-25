@@ -106,6 +106,14 @@ export function formatCommentsMarkdown(file: CommentsFile): string {
 	return lines.join("\n").trimEnd() + "\n";
 }
 
+export function openComments(storage: Pick<Storage, "getItem">, key: string, hash: string): { key: string; comments: Comment[]; unreadable: boolean } {
+	const saved = storage.getItem(key);
+	if (!saved) return { key, comments: [], unreadable: false };
+	let stored: CommentsFile | null = null;
+	try { stored = commentsFile(JSON.parse(saved)); } catch { stored = null; }
+	return stored?.courseHash === hash ? { key, comments: stored.comments, unreadable: false } : { ...openComments(storage, `${key}:next`, hash), unreadable: true };
+}
+
 export const COMMENTS_MARKUP = `<button type="button" id="comments-open" class="icon-button" aria-controls="comments-panel" aria-expanded="false" aria-label="Comments, 0" title="Comments">${icon("message-circle", 18)}<span class="comment-count" aria-hidden="true" hidden>0</span></button>
 <aside id="comments-panel" class="comments-panel" aria-labelledby="comments-title" hidden>
 <div class="comments-panel-head"><h2 id="comments-title">Comments</h2><button type="button" id="comments-close" class="icon-button" aria-label="Close comments" title="Close">${icon("x", 18)}</button></div>
@@ -169,7 +177,7 @@ export function commentsClient() {
   const meta = JSON.parse(metaElement.textContent || '{}') as { course: string | { title: string }; courseHash: string; lessons?: Array<{ number: number; file: string }> };
   const course = typeof meta.course === 'string' ? meta.course : meta.course.title;
   const hash = meta.courseHash;
-  const storageKey = 'praxity-trace-comments:' + hash;
+  let storageKey = 'praxity-trace-comments:' + hash;
   const list = document.getElementById('comments-list');
   const status = document.getElementById('comments-status');
   const selectionButton = document.getElementById('comments-selection') as HTMLButtonElement | null;
@@ -264,13 +272,10 @@ export function commentsClient() {
     return { exact: range.toString(), prefix: before.toString().slice(-32), suffix: after.toString().slice(0, 32) };
   };
   try {
-    const saved = localStorage.getItem(storageKey);
-    if (saved) {
-      let stored: CommentsFile | null = null;
-      try { stored = commentsFile(JSON.parse(saved)); } catch { stored = null; }
-      if (stored && stored.courseHash === hash) comments = stored.comments;
-      else say('Stored comments could not be read.');
-    }
+    const opened = openComments(localStorage, storageKey, hash);
+    storageKey = opened.key;
+    comments = opened.comments;
+    if (opened.unreadable) say('Stored comments could not be read. They are still saved in this browser.');
   } catch { say('Browser storage is unavailable. Download comments.json to keep these notes.'); }
   const file = (): CommentsFile => ({ schema: 'praxity-trace-comments/0', course, courseHash: hash, comments });
   const save = () => {
@@ -582,4 +587,4 @@ export function commentsClient() {
   });
   render();
 }
-export const COMMENTS_SCRIPT = inlineClient(commentsClient, [], [pageKey, clipped, targetText, formatCommentsMarkdown, isSentenceId, commentsFile]);
+export const COMMENTS_SCRIPT = inlineClient(commentsClient, [], [pageKey, clipped, targetText, formatCommentsMarkdown, isSentenceId, commentsFile, openComments]);
