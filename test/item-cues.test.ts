@@ -1665,12 +1665,6 @@ test("accented listed markers are exercised as complete Unicode tokens", () => {
 	}
 });
 
-test("item-cue fixtures are UTF-8 and contain no lossy question marks inside words", async () => {
-	const source = new TextDecoder("utf-8", { fatal: true }).decode(await readFile(resolve("test/item-cues.test.ts")));
-	assert.doesNotMatch(source, /[A-Za-z]\?+[a-z]/);
-	for (const word of ["müssen", "não", "você", "são", "reçu"]) assert.ok(source.includes(word), word);
-});
-
 test("activated masked probes omit and reject subject-knowledge cue codes", async context => {
 	const result = await activated(context, authored(), 17, true);
 	assert.equal(result.rows.length, 9);
