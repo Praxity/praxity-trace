@@ -847,7 +847,6 @@ svg .reference{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3}
 .key.median-key{width:2px;height:12px;background:var(--ink)}
 .longest{max-width:48rem;padding-left:1.4rem}.longest li{margin-bottom:.6rem}
 .longest q{display:block;margin:.1rem 0}
-section[aria-labelledby=language] td:nth-child(2),section[aria-labelledby=language] th[scope=row]{white-space:nowrap}
 .sentence-structure thead th.num{max-width:none}
 .share{color:var(--ink-2)}
 .review-group>summary{font-weight:600}

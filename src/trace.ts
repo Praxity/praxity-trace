@@ -427,7 +427,6 @@ svg .t-track{fill:var(--grid);opacity:.55}svg .t-baseline{stroke:var(--grid)}svg
 svg .t-fill{fill:var(--accent);shape-rendering:crispEdges}svg .t-track{shape-rendering:crispEdges}svg .t-concept{fill:var(--ink-2);stroke:var(--surface);stroke-width:1}
 svg .t-check{fill:var(--accent)}svg .t-activity{fill:none;stroke:var(--accent);stroke-width:1.5}
 svg .t-taught{fill:none;stroke:var(--ink);stroke-width:1.5}svg .t-stated{fill:none;stroke:var(--muted);stroke-width:1.5}
-.key.t-fill,.key.t-concept{background:var(--ink-2)}.key.t-concept{opacity:.7}
 .key.t-check{background:var(--accent)}.key.t-zero{background:var(--muted);border-radius:50%;transform:scale(.45)}.key.t-unchecked{border:1px dashed var(--muted)}.key.t-activity{border:1.5px solid var(--accent)}
 .key.t-taught{border:1.5px solid var(--ink);border-radius:50%}.key.t-stated{border:1.5px solid var(--muted);transform:rotate(45deg) scale(.8)}
 .trace-table th,.trace-table td{vertical-align:top}.trace-table th[scope=row]{white-space:nowrap}.trace-table td{overflow-wrap:anywhere}.objective-groups th[scope=row]{white-space:normal}

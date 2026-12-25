@@ -163,7 +163,7 @@ export const VISUALS_STYLE = `
 .visuals td,.visuals th{white-space:nowrap}
 .visuals .rec{border-left:1px solid var(--axis)}
 .visuals thead tr:first-child th{color:var(--ink);border-bottom:none;padding-bottom:0}
-.visuals .yes{color:var(--ink)}.visuals .no{color:var(--ink-2)}.visuals tbody th{white-space:normal;min-width:18rem;font-weight:400}
+.visuals tbody th{white-space:normal;min-width:18rem;font-weight:400}
 .visuals .visual-source{margin:0}.visuals .visual-source summary{color:var(--ink);white-space:normal}
 .visuals .visual-source p{white-space:normal;max-width:36rem;margin:.25rem 0}
 .visuals td.num{color:var(--ink-2)}
